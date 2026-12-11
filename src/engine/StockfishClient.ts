@@ -27,7 +27,7 @@ interface SearchRequest {
   reject: (err: Error) => void;
 }
 
-const ENGINE_URL = '/engine/stockfish-17.1-lite-single-03e3232.js';
+const ENGINE_URL = `${import.meta.env.BASE_URL}engine/stockfish-17.1-lite-single-03e3232.js`;
 
 export class StockfishClient {
   private worker: Worker | null = null;
