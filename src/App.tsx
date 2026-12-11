@@ -11,6 +11,7 @@ import {
   Settings,
   Crown,
   X,
+  Film,
 } from 'lucide-react';
 import { AppTab, PieceColor, StoredGame, TimeControl } from './types/chess';
 import { friendCodeToPeerId, StoreProvider, useChessStore } from './storage/store';
@@ -21,6 +22,7 @@ import { PlayBotsView } from './components/play/PlayBotsView';
 import { Match1v1View } from './components/multiplayer/Match1v1View';
 import { FriendsView } from './components/friends/FriendsView';
 import { PuzzlesView } from './components/puzzles/PuzzlesView';
+import { GameplayReplayView } from './components/replay/GameplayReplayView';
 import { AnalysisView } from './components/analysis/AnalysisView';
 import { ProgressView } from './components/progress/ProgressView';
 import { ReviewView } from './components/review/ReviewView';
@@ -101,6 +103,7 @@ const WorkspaceApp: React.FC = () => {
     { id: 'match1v1', label: '1v1 Match', icon: Swords },
     { id: 'friends', label: 'Friends', icon: Users },
     { id: 'puzzles', label: 'Puzzles', icon: Puzzle },
+    { id: 'replay', label: 'Upload Replay', icon: Film },
     { id: 'analysis', label: 'Analysis', icon: Microscope },
     { id: 'progress', label: 'Progress', icon: TrendingUp },
   ];
@@ -285,6 +288,13 @@ const WorkspaceApp: React.FC = () => {
           <PuzzlesView
             initialSection={puzzlesInitialSection}
             onGoPlayBot={() => setActiveTab('bots')}
+          />
+        ) : activeTab === 'replay' ? (
+          <GameplayReplayView
+            onGoToPuzzles={() => {
+              setPuzzlesInitialSection('mistakes');
+              setActiveTab('puzzles');
+            }}
           />
         ) : activeTab === 'analysis' ? (
           <AnalysisView />

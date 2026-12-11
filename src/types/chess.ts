@@ -183,4 +183,4 @@ export interface BoardArrow {
   color: string;
 }
 
-export type AppTab = 'bots' | 'match1v1' | 'friends' | 'puzzles' | 'analysis' | 'progress';
+export type AppTab = 'bots' | 'match1v1' | 'friends' | 'puzzles' | 'replay' | 'analysis' | 'progress';
