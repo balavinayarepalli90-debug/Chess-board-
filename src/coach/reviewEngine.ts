@@ -143,7 +143,12 @@ export async function analyzeFullGame(params: {
         mistakeCategories[explained.mistakeCategory] =
           (mistakeCategories[explained.mistakeCategory] ?? 0) + 1;
       }
-      if ((grade === 'blunder' || grade === 'mistake') && bestMoveBefore.length >= 4) {
+      if (
+        (grade === 'blunder' ||
+          grade === 'mistake' ||
+          (grade === 'inaccuracy' && pawnLoss >= 0.6 && extractedPuzzles.length < 3)) &&
+        bestMoveBefore.length >= 4
+      ) {
         extractedPuzzles.push({
           id: `pz-${sourceGameId}-${i + 1}`,
           fen: fenBefore,
@@ -155,6 +160,8 @@ export async function analyzeFullGame(params: {
               ? 'Capture Free Piece'
               : explained.mistakeCategory === 'missed_mate'
               ? 'Find Checkmate'
+              : grade === 'inaccuracy'
+              ? 'Find the Stronger Move'
               : 'Fix Game Mistake',
           explanation: explained.explanation,
           sourceGameId,
