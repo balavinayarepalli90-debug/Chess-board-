@@ -65,6 +65,12 @@ export const Chessboard: React.FC<ChessboardProps> = ({
 
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [draggingFrom, setDraggingFrom] = useState<string | null>(null);
+  const [touchDrag, setTouchDrag] = useState<{
+    from: string;
+    piece: { color: PieceColor; type: PieceType };
+    x: number;
+    y: number;
+  } | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{
     from: string;
     to: string;
@@ -91,8 +97,22 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   useEffect(() => {
     setSelectedSquare(null);
     setDraggingFrom(null);
+    setTouchDrag(null);
     setPendingPromotion(null);
   }, [fen]);
+
+  // Escape cancels selection or promotion picker
+  useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedSquare(null);
+        setPendingPromotion(null);
+        setTouchDrag(null);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, []);
 
   const kingInCheckSquare = useMemo(() => {
     if (!inCheck) return null;
@@ -278,6 +298,40 @@ export const Chessboard: React.FC<ChessboardProps> = ({
     }
   };
 
+  const handleTouchPointerDown = (e: React.PointerEvent, sq: string) => {
+    if (e.pointerType !== 'touch' || !interactive) return;
+    soundEngine.unlock();
+    const piece = chess.get(sq as Square);
+    if (!piece || !allowedColors.includes(piece.color)) return;
+    if (piece.color !== turn && !allowPremove) return;
+
+    clearUserDrawings();
+    setSelectedSquare(sq);
+    setTouchDrag({
+      from: sq,
+      piece: { color: piece.color, type: piece.type },
+      x: e.clientX,
+      y: e.clientY,
+    });
+  };
+
+  const handleTouchPointerMove = (e: React.PointerEvent) => {
+    if (!touchDrag || e.pointerType !== 'touch') return;
+    setTouchDrag((prev) => (prev ? { ...prev, x: e.clientX, y: e.clientY } : null));
+  };
+
+  const handleTouchPointerUp = (e: React.PointerEvent) => {
+    if (!touchDrag || e.pointerType !== 'touch') return;
+    const fromSq = touchDrag.from;
+    setTouchDrag(null);
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const sqEl = el?.closest('[data-square]') as HTMLElement | null;
+    const targetSq = sqEl?.dataset.square;
+    if (targetSq && targetSq !== fromSq) {
+      attemptMove(fromSq, targetSq);
+    }
+  };
+
   const rows = orientation === 'w' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0];
   const cols = orientation === 'w' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0];
   const boardMatrix = chess.board();
@@ -287,8 +341,14 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   return (
     <div
       ref={boardRef}
+      role="grid"
+      aria-label="Interactive chessboard"
       onContextMenu={(e) => e.preventDefault()}
-      className="relative w-full aspect-square select-none rounded-md overflow-hidden border border-[#26323F]"
+      onPointerMove={handleTouchPointerMove}
+      onPointerUp={handleTouchPointerUp}
+      onPointerCancel={() => setTouchDrag(null)}
+      style={{ touchAction: 'none' }}
+      className="relative w-full aspect-square select-none touch-none rounded-md overflow-hidden border border-[#26323F]"
     >
       <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
         {rows.map((r, visualRow) =>
@@ -315,9 +375,16 @@ export const Chessboard: React.FC<ChessboardProps> = ({
             return (
               <div
                 key={sq}
+                role="gridcell"
+                aria-label={
+                  piece
+                    ? `Square ${sq}, ${piece.color === 'w' ? 'White' : 'Black'} ${piece.type}`
+                    : `Square ${sq}`
+                }
                 data-square={sq}
                 style={{ backgroundColor: bg }}
                 onClick={() => handleSquareClick(sq)}
+                onPointerDown={(e) => handleTouchPointerDown(e, sq)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => handleDrop(e, sq)}
                 onMouseDown={(e) => handleRightMouseDown(e, sq)}
@@ -465,9 +532,22 @@ export const Chessboard: React.FC<ChessboardProps> = ({
         </svg>
       )}
 
+      {/* Floating ghost piece during touchscreen drag */}
+      {touchDrag && (
+        <div
+          className="fixed z-50 w-14 h-14 pointer-events-none -translate-x-1/2 -translate-y-1/2"
+          style={{ left: touchDrag.x, top: touchDrag.y }}
+        >
+          <StauntonPiece color={touchDrag.piece.color} type={touchDrag.piece.type} />
+        </div>
+      )}
+
       {/* Inline Pawn Promotion Picker right on the promotion square */}
       {pendingPromotion && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Choose promotion piece"
           className="absolute inset-0 bg-black/45 z-30 flex items-center justify-center"
           onClick={() => setPendingPromotion(null)}
         >
@@ -479,6 +559,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
               <button
                 key={pt}
                 type="button"
+                aria-label={`Promote to ${pt === 'q' ? 'Queen' : pt === 'r' ? 'Rook' : pt === 'b' ? 'Bishop' : 'Knight'}`}
                 onClick={() => {
                   onMove(pendingPromotion.from, pendingPromotion.to, pt);
                   setPendingPromotion(null);

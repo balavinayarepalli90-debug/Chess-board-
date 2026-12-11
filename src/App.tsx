@@ -119,9 +119,16 @@ const WorkspaceApp: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0F1419] text-[#F1F5F9]">
+      <a
+        href="#main-workspace"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-1.5 focus:rounded focus:bg-[#4ADE80] focus:text-[#0F1419] focus:text-xs focus:font-semibold"
+      >
+        Skip to workspace
+      </a>
+
       {/* Top Navigation Bar */}
       <header className="h-13 shrink-0 bg-[#182028] border-b border-[#26323F] px-3 sm:px-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-4 min-w-0">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -134,11 +141,11 @@ const WorkspaceApp: React.FC = () => {
               <Crown className="w-3.5 h-3.5 text-[#4ADE80]" />
             </div>
             <span className="text-sm font-semibold tracking-tight text-[#F1F5F9]">
-              Chess-board-
+              Chess Coach
             </span>
           </button>
 
-          <nav className="flex items-center gap-1 overflow-x-auto">
+          <nav aria-label="Primary navigation" className="flex items-center gap-1 overflow-x-auto">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = !reviewingGame && activeTab === item.id;
@@ -258,7 +265,7 @@ const WorkspaceApp: React.FC = () => {
       )}
 
       {/* Main Workspace */}
-      <main className="flex-1 overflow-y-auto">
+      <main id="main-workspace" className="flex-1 overflow-y-auto">
         {reviewingGame ? (
           <ReviewView
             game={reviewingGame}

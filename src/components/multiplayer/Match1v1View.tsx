@@ -431,8 +431,73 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
         name: initialHostRoom.friendName,
       });
       onClearInitialRoom?.();
+    } else {
+      // Restore active 1v1 session after accidental page reload
+      try {
+        const raw = sessionStorage.getItem('chess_coach_active_1v1');
+        if (raw) {
+          const saved = JSON.parse(raw) as {
+            subMode: 'local' | 'online';
+            pgn: string;
+            tcId: string;
+            myColor: PieceColor;
+            whiteMs: number;
+            blackMs: number;
+            opponentName?: string;
+            roomCode?: string;
+          };
+          if (saved.pgn) {
+            const restored = new Chess();
+            restored.loadPgn(saved.pgn);
+            const tc = TIME_CONTROLS.find((t) => t.id === saved.tcId) ?? TIME_CONTROLS[5];
+            chessRef.current = restored;
+            setSubMode(saved.subMode);
+            setSelectedTc(tc);
+            setMyColor(saved.myColor);
+            setOrientation(saved.myColor);
+            setFen(restored.fen());
+            const hist = restored.history({ verbose: true });
+            setHistory(hist);
+            const last = hist[hist.length - 1];
+            setLastMove(last ? { from: last.from, to: last.to } : null);
+            setMatchStarted(hist.length > 0);
+            if (saved.opponentName) setOpponentName(saved.opponentName);
+            if (saved.roomCode) setRoomCode(saved.roomCode);
+            clock.syncClocks(saved.whiteMs, saved.blackMs);
+          }
+        }
+      } catch {
+        // ignore invalid session snapshot
+      }
     }
-  }, [initialRoomCode, initialHostRoom, joinExistingRoom, startHostRoom, onClearInitialRoom]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialRoomCode, initialHostRoom]);
+
+  // Save active 1v1 session snapshot on every move; clear when game ends
+  useEffect(() => {
+    try {
+      if (gameOver || history.length === 0) {
+        sessionStorage.removeItem('chess_coach_active_1v1');
+        return;
+      }
+      const snap = clock.getSnapshot();
+      sessionStorage.setItem(
+        'chess_coach_active_1v1',
+        JSON.stringify({
+          subMode,
+          pgn: chessRef.current.pgn(),
+          tcId: selectedTc.id,
+          myColor,
+          whiteMs: snap.whiteMs,
+          blackMs: snap.blackMs,
+          opponentName,
+          roomCode,
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [fen, history.length, gameOver, subMode, selectedTc.id, myColor, opponentName, roomCode, clock]);
 
   // Cleanup WebRTC on unmount
   useEffect(() => {
@@ -643,7 +708,10 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
       </div>
 
       {/* Right Control Panel (~360px) */}
-      <div className="w-full bg-[#182028] border border-[#26323F] rounded-md flex flex-col overflow-hidden">
+      <aside
+        aria-label="1v1 Match controls"
+        className="w-full bg-[#182028] border border-[#26323F] rounded-md flex flex-col overflow-hidden"
+      >
         {/* Mode Switcher */}
         <div className="grid grid-cols-2 border-b border-[#26323F]">
           <button
@@ -973,7 +1041,7 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
             {confirmResign ? 'Confirm?' : 'Resign'}
           </button>
         </div>
-      </div>
+      </aside>
     </div>
   );
 };

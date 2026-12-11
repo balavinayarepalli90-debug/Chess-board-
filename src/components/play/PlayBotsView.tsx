@@ -14,6 +14,9 @@ import {
   EyeOff,
   CheckSquare,
   Plus,
+  Copy,
+  Check,
+  Upload,
 } from 'lucide-react';
 import {
   BoardArrow,
@@ -96,6 +99,12 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
 
   // Viewing older ply via keyboard arrows
   const [viewPly, setViewPly] = useState<number | null>(null);
+
+  // Trainer FEN / PGN Import & Export
+  const [ioOpen, setIoOpen] = useState(false);
+  const [ioInput, setIoInput] = useState('');
+  const [ioError, setIoError] = useState<string | null>(null);
+  const [copiedIo, setCopiedIo] = useState<'fen' | 'pgn' | null>(null);
 
   const aids = store.profile.trainingAids;
   const coachMode = aids.coachMode;
@@ -668,7 +677,10 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
       </div>
 
       {/* Right Coach & Controls Panel (~360px) */}
-      <div className="w-full bg-[#182028] border border-[#26323F] rounded-md flex flex-col overflow-hidden">
+      <aside
+        aria-label="Live Coach and controls"
+        className="w-full bg-[#182028] border border-[#26323F] rounded-md flex flex-col overflow-hidden"
+      >
         {/* Coach Mode vs Focus Mode Header */}
         <div className="px-3 py-2.5 border-b border-[#26323F] flex items-center justify-between">
           <span className="text-xs font-semibold text-[#F1F5F9]">
@@ -1037,7 +1049,108 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
             <span>{confirmResign ? 'Sure?' : 'Resign'}</span>
           </button>
         </div>
-      </div>
+
+        {/* Trainer FEN / PGN Import & Export */}
+        <div className="px-3 pb-3 pt-1 border-t border-[#26323F] space-y-2">
+          <div className="flex items-center gap-1.5 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(fen).catch(() => {});
+                setCopiedIo('fen');
+                window.setTimeout(() => setCopiedIo(null), 1600);
+              }}
+              className="flex-1 py-1.5 rounded text-[11px] bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#CBD5E1] flex items-center justify-center gap-1 cursor-pointer"
+            >
+              {copiedIo === 'fen' ? <Check className="w-3 h-3 text-[#4ADE80]" /> : <Copy className="w-3 h-3" />}
+              {copiedIo === 'fen' ? 'Copied FEN' : 'Copy FEN'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(chessRef.current.pgn() || fen).catch(() => {});
+                setCopiedIo('pgn');
+                window.setTimeout(() => setCopiedIo(null), 1600);
+              }}
+              className="flex-1 py-1.5 rounded text-[11px] bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#CBD5E1] flex items-center justify-center gap-1 cursor-pointer"
+            >
+              {copiedIo === 'pgn' ? <Check className="w-3 h-3 text-[#4ADE80]" /> : <Copy className="w-3 h-3" />}
+              {copiedIo === 'pgn' ? 'Copied PGN' : 'Copy PGN'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIoOpen((o) => !o);
+                setIoError(null);
+              }}
+              className={`px-2.5 py-1.5 rounded text-[11px] border flex items-center gap-1 cursor-pointer ${
+                ioOpen
+                  ? 'bg-[#1F2933] text-[#4ADE80] border-[#4ADE80]/50'
+                  : 'bg-[#0F1419] hover:bg-[#1F2933] text-[#CBD5E1] border-[#26323F]'
+              }`}
+            >
+              <Upload className="w-3 h-3" />
+              Load
+            </button>
+          </div>
+
+          {ioOpen && (
+            <div className="space-y-1.5">
+              <textarea
+                rows={3}
+                value={ioInput}
+                onChange={(e) => setIoInput(e.target.value)}
+                placeholder="Paste a FEN string or PGN game to practice from that position..."
+                className="w-full p-2 rounded bg-[#0F1419] border border-[#26323F] text-[11px] font-mono-tabular text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#4ADE80]"
+              />
+              {ioError && <div className="text-[11px] text-[#E53935]">{ioError}</div>}
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = ioInput.trim();
+                  if (!trimmed) return;
+                  const next = new Chess();
+                  let loaded = false;
+                  try {
+                    next.load(trimmed);
+                    loaded = true;
+                  } catch {
+                    try {
+                      next.loadPgn(trimmed);
+                      loaded = true;
+                    } catch {
+                      loaded = false;
+                    }
+                  }
+                  if (!loaded) {
+                    setIoError('Invalid FEN or PGN format.');
+                    return;
+                  }
+                  getCoachEngine().stop();
+                  chessRef.current = next;
+                  const hist = next.history({ verbose: true });
+                  const last = hist[hist.length - 1];
+                  setFen(next.fen());
+                  setHistory(hist);
+                  setAnnotations([]);
+                  setLastMove(last ? { from: last.from, to: last.to } : null);
+                  setGameOver(null);
+                  setBlunderGuardPrompt(null);
+                  setCoachArrows([]);
+                  setHintSquare(null);
+                  setViewPly(null);
+                  setIoError(null);
+                  setIoInput('');
+                  setIoOpen(false);
+                }}
+                className="w-full py-1.5 rounded text-xs font-semibold bg-[#4ADE80] hover:bg-[#3FCF74] text-[#0F1419] cursor-pointer"
+              >
+                Load FEN / PGN into Trainer
+              </button>
+            </div>
+          )}
+        </div>
+      </aside>
 
       {botModalOpen && (
         <BotSelectorModal

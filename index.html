@@ -3,7 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Chess-board- | Chess Trainer &amp; 1v1 Client</title>
+    <title>Chess Coach — Interactive Chess Trainer &amp; 1v1 Client</title>
+    <meta
+      name="description"
+      content="Play calibrated Elo bots with plain-English live coaching, review matches with Stockfish WASM, solve personalized blunder puzzles, and play fair-play 1v1 matches with friends."
+    />
+    <meta name="theme-color" content="#0F1419" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Chess Coach — Interactive Chess Trainer &amp; 1v1 Client" />
+    <meta
+      property="og:description"
+      content="Browser-native chess trainer featuring 9 Elo-calibrated bots, live move grading, post-game analysis, personalized puzzles, and fair-play 1v1 multiplayer."
+    />
+    <meta property="og:image" content="./og-image.svg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -12,6 +25,29 @@
     />
   </head>
   <body class="bg-[#0F1419] text-[#F1F5F9] antialiased selection:bg-[#4ADE80]/20 selection:text-[#F1F5F9]">
+    <noscript>
+      <div
+        style="
+          max-width: 520px;
+          margin: 64px auto;
+          padding: 24px;
+          background: #182028;
+          border: 1px solid #26323f;
+          border-radius: 8px;
+          color: #f1f5f9;
+          font-family: system-ui, -apple-system, sans-serif;
+          line-height: 1.5;
+        "
+      >
+        <h1 style="font-size: 18px; font-weight: 600; margin: 0 0 8px 0;">
+          JavaScript Required
+        </h1>
+        <p style="font-size: 14px; color: #94a3b8; margin: 0;">
+          Chess Coach runs its interactive chessboard, Stockfish WebAssembly engine, and WebRTC 1v1
+          multiplayer directly in your browser. Please enable JavaScript and reload this page.
+        </p>
+      </div>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
