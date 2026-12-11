@@ -1,0 +1,151 @@
+import { StarterPuzzle } from '../types/chess';
+
+export const PUZZLE_PACKS = [
+  { id: 'free_piece', label: 'Capture the Free Piece', subtitle: 'Spot undefended enemy pieces' },
+  { id: 'mate_in_1', label: 'Mate in 1', subtitle: 'Deliver immediate checkmate' },
+  { id: 'mate_in_2', label: 'Mate in 2', subtitle: 'Force checkmate in two moves' },
+  { id: 'forks_pins', label: 'Forks & Pins', subtitle: 'Win material with double attacks' },
+  { id: 'save_piece', label: 'Save Your Attacked Piece', subtitle: 'Rescue hanging pieces safely' },
+] as const;
+
+export const STARTER_PUZZLES: StarterPuzzle[] = [
+  // Capture the Free Piece
+  {
+    id: 'fp-1',
+    packId: 'free_piece',
+    title: 'Free Queen on d5',
+    rating: 320,
+    fen: 'rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPPPPPP/R1BQKBNR w KQkq - 0 1',
+    solutionUci: ['c3d5'],
+    hintText: 'Your Knight on c3 can capture an undefended Queen.',
+    explanation: 'Nxd5 wins the undefended Black Queen cleanly.',
+  },
+  {
+    id: 'fp-2',
+    packId: 'free_piece',
+    title: 'Hanging Rook on h5',
+    rating: 340,
+    fen: '4k3/ppp2ppp/8/7r/4Q3/8/PPP2PPP/4K3 w - - 0 1',
+    solutionUci: ['e4h5'],
+    hintText: 'Look across the diagonal or rank with your Queen.',
+    explanation: 'Qxh5 captures the undefended Rook for free.',
+  },
+  {
+    id: 'fp-3',
+    packId: 'free_piece',
+    title: 'Undefended Bishop on c5',
+    rating: 360,
+    fen: 'r1bqk2r/pppp1ppp/2n2n2/2b5/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1',
+    solutionUci: ['c4f7'],
+    hintText: 'Check the weak f7 square near Black’s King.',
+    explanation: 'Bxf7+ wins a pawn and strips Black’s castling rights.',
+  },
+
+  // Mate in 1
+  {
+    id: 'm1-1',
+    packId: 'mate_in_1',
+    title: 'Back-Rank Mate',
+    rating: 350,
+    fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',
+    solutionUci: ['d1d8'],
+    hintText: 'Black’s King is trapped behind its own pawns on the 8th rank.',
+    explanation: 'Rd8# delivers a classic back-rank checkmate.',
+  },
+  {
+    id: 'm1-2',
+    packId: 'mate_in_1',
+    title: 'Scholar’s Support Mate',
+    rating: 380,
+    fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1',
+    solutionUci: ['h5f7'],
+    hintText: 'Your Queen and Bishop both aim at the f7 square.',
+    explanation: 'Qxf7# is checkmate because the c4 Bishop protects the Queen.',
+  },
+  {
+    id: 'm1-3',
+    packId: 'mate_in_1',
+    title: 'Queen & King Kiss of Death',
+    rating: 330,
+    fen: '4k3/8/4K3/8/8/8/3Q4/8 w - - 0 1',
+    solutionUci: ['d2d7'],
+    hintText: 'Bring your Queen right in front of the enemy King, protected by your own King.',
+    explanation: 'Qd7# is checkmate — the White King guards d7.',
+  },
+
+  // Mate in 2
+  {
+    id: 'm2-1',
+    packId: 'mate_in_2',
+    title: 'Rook Ladder Finish',
+    rating: 500,
+    fen: '6k1/R7/8/8/8/8/1R6/6K1 w - - 0 1',
+    solutionUci: ['b2b8'],
+    hintText: 'Use your second Rook to deliver checkmate on the back rank.',
+    explanation: 'Rb8# finishes the ladder mate cleanly.',
+  },
+  {
+    id: 'm2-2',
+    packId: 'mate_in_2',
+    title: 'Corner Queen Mate',
+    rating: 540,
+    fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1',
+    solutionUci: ['f7g7'],
+    hintText: 'Deliver checkmate on g7 with your King protecting the Queen.',
+    explanation: 'Qg7# traps the Black King in the corner.',
+  },
+
+  // Forks & Pins
+  {
+    id: 'fpk-1',
+    packId: 'forks_pins',
+    title: 'Royal Knight Fork',
+    rating: 480,
+    fen: 'r3k3/ppp2ppp/8/3q4/8/2N5/PPP2PPP/4K3 w - - 0 1',
+    solutionUci: ['c3d5'],
+    hintText: 'Your Knight can capture the Queen or attack two major pieces.',
+    explanation: 'Nxd5 wins the Queen immediately.',
+  },
+  {
+    id: 'fpk-2',
+    packId: 'forks_pins',
+    title: 'King & Rook Knight Fork',
+    rating: 520,
+    fen: 'r3k3/ppp2ppp/8/8/4N3/8/PPP2PPP/4K3 w - - 0 1',
+    solutionUci: ['e4d6'],
+    hintText: 'Jump your Knight forward with check.',
+    explanation: 'Nd6+ checks the Black King and pressures the queenside.',
+  },
+  {
+    id: 'fpk-3',
+    packId: 'forks_pins',
+    title: 'Pin the Queen to the King',
+    rating: 560,
+    fen: '4k3/4q3/8/8/8/8/4R3/4K3 w - - 0 1',
+    solutionUci: ['e2e7'],
+    hintText: 'Your Rook is lined up directly with Black’s Queen and King.',
+    explanation: 'Rxe7+ wins the pinned Queen with check.',
+  },
+
+  // Save Your Attacked Piece
+  {
+    id: 'sp-1',
+    packId: 'save_piece',
+    title: 'Rescue the Attacked Queen',
+    rating: 370,
+    fen: 'r1b1kbnr/pppp1ppp/2n5/4p3/3qP3/2N2N2/PPP2PPP/R1BQKB1R b KQkq - 0 1',
+    solutionUci: ['d4b6'],
+    hintText: 'Your Queen on d4 is attacked by White’s Knight on f3 and c3.',
+    explanation: 'Qb6 retreats the Queen to a safe, active square.',
+  },
+  {
+    id: 'sp-2',
+    packId: 'save_piece',
+    title: 'Save the Hanging Rook',
+    rating: 390,
+    fen: '4k3/ppp2ppp/8/8/3b4/8/PPP2PPP/R3K3 w - - 0 1',
+    solutionUci: ['a1d1'],
+    hintText: 'Black’s Bishop on d4 attacks your Rook on a1.',
+    explanation: 'Rd1 saves the Rook and immediately counter-attacks the Bishop.',
+  },
+];
