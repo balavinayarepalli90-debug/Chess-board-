@@ -338,10 +338,10 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
       try {
         const coach = getCoachEngine();
         if (!resolvedBestBefore) {
-          const beforeRes = await coach.search(fenBefore, { depth: 8, multiPv: 1 });
+          const beforeRes = await coach.search(fenBefore, { depth: 6, multiPv: 1 });
           resolvedBestBefore = beforeRes.bestMove;
         }
-        const afterRes = await coach.search(fenAfter, { depth: 9, multiPv: 1 });
+        const afterRes = await coach.search(fenAfter, { depth: 7, multiPv: 1 });
         afterCp = afterRes.cp;
         afterMate = afterRes.mate;
         setEvalCp(afterCp);

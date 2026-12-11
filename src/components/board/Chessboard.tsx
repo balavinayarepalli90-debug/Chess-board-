@@ -451,25 +451,45 @@ export const Chessboard: React.FC<ChessboardProps> = ({
 
                 {/* Legal move dot / capture ring */}
                 {isLegal && !isCapture && (
-                  <div className="w-[28%] h-[28%] rounded-full bg-black/25 pointer-events-none z-10" />
+                  <div className="w-[26%] h-[26%] rounded-full bg-[#0F1419]/30 pointer-events-none z-10 transition-transform duration-100" />
                 )}
                 {isLegal && isCapture && (
-                  <div className="absolute inset-[6%] rounded-full border-[4px] border-black/25 pointer-events-none z-10" />
+                  <div className="absolute inset-[7%] rounded-full border-[3.5px] border-[#0F1419]/30 pointer-events-none z-10" />
                 )}
 
-                {/* Piece */}
-                {piece && (
-                  <div
-                    draggable={interactive && allowedColors.includes(piece.color)}
-                    onDragStart={(e) => handleDragStart(e, sq)}
-                    onDragEnd={() => setDraggingFrom(null)}
-                    className={`w-[88%] h-[88%] z-10 transition-transform duration-100 ${
-                      draggingFrom === sq ? 'opacity-40' : 'opacity-100'
-                    }`}
-                  >
-                    <StauntonPiece color={piece.color} type={piece.type} />
-                  </div>
-                )}
+                {/* Piece with smooth slide animation on lastMove.to */}
+                {piece && (() => {
+                  const isJustMoved = lastMove && lastMove.to === sq && lastMove.from !== sq;
+                  let slideStyle: React.CSSProperties | undefined;
+                  if (isJustMoved) {
+                    const fromCol = FILES.indexOf(lastMove.from[0]);
+                    const fromRow = RANKS.indexOf(lastMove.from[1]);
+                    const toCol = c;
+                    const toRow = r;
+                    const dxSquares = orientation === 'w' ? fromCol - toCol : toCol - fromCol;
+                    const dySquares = orientation === 'w' ? fromRow - toRow : toRow - fromRow;
+                    slideStyle = {
+                      ['--slide-x' as string]: `${dxSquares * 113}%`,
+                      ['--slide-y' as string]: `${dySquares * 113}%`,
+                    };
+                  }
+                  return (
+                    <div
+                      key={isJustMoved ? `${lastMove.from}-${lastMove.to}-${piece.type}` : `${sq}-${piece.color}-${piece.type}`}
+                      draggable={interactive && allowedColors.includes(piece.color)}
+                      onDragStart={(e) => handleDragStart(e, sq)}
+                      onDragEnd={() => setDraggingFrom(null)}
+                      style={slideStyle}
+                      className={`w-[88%] h-[88%] z-10 piece-crisp ${
+                        isJustMoved ? 'piece-slide' : ''
+                      } ${
+                        draggingFrom === sq ? 'opacity-35 scale-95' : 'opacity-100 hover:scale-[1.03]'
+                      } transition-transform duration-100`}
+                    >
+                      <StauntonPiece color={piece.color} type={piece.type} />
+                    </div>
+                  );
+                })()}
 
                 {/* Move classification badge */}
                 {badge && (
