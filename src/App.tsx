@@ -37,7 +37,7 @@ interface IncomingChallenge {
 
 const WorkspaceApp: React.FC = () => {
   const { store, updateProfile, addFriend } = useChessStore();
-  const { isPro, openUpgradeModal } = useEntitlements();
+  const { isPro, openUpgradeModal, activateProDemo } = useEntitlements();
 
   const [activeTab, setActiveTab] = useState<AppTab>('bots');
   const [reviewingGame, setReviewingGame] = useState<StoredGame | null>(null);
@@ -58,14 +58,19 @@ const WorkspaceApp: React.FC = () => {
   const [incomingChallenge, setIncomingChallenge] = useState<IncomingChallenge | null>(null);
   const [friendAddedBanner, setFriendAddedBanner] = useState<string | null>(null);
 
-  // Parse URL params (?room=XXXXXX or ?addFriend=CB-XXXX&name=...)
+  // Parse URL params (?room=XXXXXX, ?addFriend=CB-XXXX&name=..., or ?pro=1)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const room = params.get('room');
     const addCode = params.get('addFriend');
     const addName = params.get('name');
+    const grantPro = params.get('pro');
 
-    if (room) {
+    if (grantPro === '1' || grantPro === 'true') {
+      activateProDemo('yearly');
+      setFriendAddedBanner('Pro Coach unlocked for free.');
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (room) {
       setPendingJoinRoom(room.toUpperCase());
       setActiveTab('match1v1');
       window.history.replaceState({}, '', window.location.pathname);

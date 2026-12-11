@@ -46,15 +46,15 @@ function createDefaultStore(): ChessCoachStore {
       trainingAids: {
         coachMode: true,
         blunderGuard: true,
-        dangerRadar: false,
+        dangerRadar: true,
         cctChecklist: false,
-        openingMeter: false,
+        openingMeter: true,
       },
     },
     friends: [],
     subscription: {
-      plan: 'free',
-      billingCycle: null,
+      plan: 'pro',
+      billingCycle: 'yearly',
       trialEndsAt: null,
       dailyUsage: {
         date: today,
