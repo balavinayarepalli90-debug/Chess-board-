@@ -105,6 +105,11 @@ function loadStore(): ChessCoachStore {
             },
           };
 
+    const alreadyGrantedPro = localStorage.getItem('chess_coach_pro_granted_v1') === '1';
+    if (!alreadyGrantedPro) {
+      localStorage.setItem('chess_coach_pro_granted_v1', '1');
+    }
+
     return {
       profile: {
         ...defaults.profile,
@@ -112,12 +117,14 @@ function loadStore(): ChessCoachStore {
         trainingAids: {
           ...defaults.profile.trainingAids,
           ...(parsed.profile?.trainingAids ?? {}),
+          ...(!alreadyGrantedPro ? { dangerRadar: true, openingMeter: true } : {}),
         },
       },
       friends: Array.isArray(parsed.friends) ? parsed.friends : [],
       subscription: {
         ...defaults.subscription,
         ...parsed.subscription,
+        ...(!alreadyGrantedPro ? { plan: 'pro' as const, billingCycle: 'yearly' as const } : {}),
         dailyUsage,
       },
       games: Array.isArray(parsed.games) ? parsed.games : [],
