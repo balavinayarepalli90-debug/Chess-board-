@@ -15,14 +15,14 @@ export interface BoardTheme {
 export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
   moonlight: {
     id: 'moonlight',
-    name: 'Moonlight',
+    name: 'Club Linen',
     tier: 'free',
-    light: '#EAE5FB',
-    dark: '#8872B2',
-    lastMoveLight: '#FBE5A5',
-    lastMoveDark: '#CCAB71',
-    coordLight: '#63508F',
-    coordDark: '#FAF8FF',
+    light: '#E4DAC7',
+    dark: '#8A6A4C',
+    lastMoveLight: '#E8D7A8',
+    lastMoveDark: '#A68455',
+    coordLight: '#6B5340',
+    coordDark: '#F3EBDD',
   },
   emerald: {
     id: 'emerald',

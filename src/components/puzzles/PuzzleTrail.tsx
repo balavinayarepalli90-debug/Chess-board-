@@ -126,7 +126,7 @@ function PuzzleStage({ stage, level, onBack, onNext, children }: StageProps) {
           interactive={!done && !replying}
           onMove={play}
           lastMove={move}
-          arrows={hint && expected ? [{ from: expected.slice(0, 2), to: expected.slice(2, 4), color: '#7736dd' }] : []}
+          arrows={hint && expected ? [{ from: expected.slice(0, 2), to: expected.slice(2, 4), color: '#C89B54' }] : []}
         />
       </div>
       <aside>

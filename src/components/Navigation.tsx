@@ -57,11 +57,13 @@ export function Navigation({ active, navigate }: NavigationProps) {
       <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt=""/>Knightfall
     </button>
   );
-  const links = pages.map(({ id, icon: Icon, label }) => (
+  const link = (id: AppTab, label: string, Icon: typeof House) => (
     <button key={id} onClick={() => go(id)} aria-current={active === id ? 'page' : undefined}>
-      <Icon />{label}
+      <Icon />{id === 'puzzles' ? 'Puzzles' : label}
     </button>
-  ));
+  );
+  const primary = [pages[0], pages[1], pages[3], pages[7]];
+  const morePages = [pages[2], pages[4], pages[5], pages[6]];
   const utilities = <>
     <button onClick={() => { menu.current?.close(); setShare(true); }}><QrCode/>Share QR</button>
     <button onClick={() => { menu.current?.close(); setSettings(true); }}><Settings/>Settings</button>
@@ -73,34 +75,25 @@ export function Navigation({ active, navigate }: NavigationProps) {
       <ChevronRight/>
     </button>
   );
+  const initial = (profile.displayName.trim() || 'Player')[0];
   return <>
-    <aside className="side">
-      {brand}
-      <nav className="side-links" aria-label="Main navigation">
-        {links.slice(0,5)}
-        <div className="nav-divider">Training</div>
-        {links.slice(5)}
-      </nav>
-      <div className="side-end">
-        {membership}
-        <div className="side-links">{utilities}</div>
-      </div>
-    </aside>
-
+    <h1 className="sr-only">{current?.label ?? 'Game Review'}</h1>
     <header className="club-header">
-      <h1>{current?.label ?? 'Game Review'}</h1>
       {brand}
+      <nav className="primary-nav" aria-label="Main navigation">
+        {primary.map(({ id, label, icon }) => link(id, label, icon))}
+        <button aria-expanded={false} onClick={() => menu.current?.showModal()}><Menu />More</button>
+      </nav>
       <div className="header-actions">
-        <button className="mobile-crown" title="Membership" onClick={premium}><Crown fill="currentColor" /></button>
         <button className="streak" onClick={() => go('puzzles')} title={`Puzzle streak: ${streak} days. Solve a puzzle each day.`}>
-          <Flame fill="#ff9c48" />{streak}<span>{streak === 1 ? 'day' : 'days'}</span>
+          <Flame />{streak} {streak === 1 ? 'day' : 'days'}
         </button>
         <button className="volume" title={profile.soundEnabled ? 'Mute sounds' : 'Enable sounds'}
           onClick={() => updateProfile({ soundEnabled: !profile.soundEnabled })}>
           {profile.soundEnabled ? <Volume2/> : <VolumeX/>}
         </button>
         <button className="profile" onClick={() => setSettings(true)} aria-label="Profile settings">
-          <span className="profile-image"><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" /></span>
+          <span className="monogram">{initial}</span>
           <span className="identity">
             <strong>{profile.displayName.trim() || 'Player'}</strong>
             <small>{titleFor(profile.estimatedElo)}</small>
@@ -110,18 +103,17 @@ export function Navigation({ active, navigate }: NavigationProps) {
       </div>
     </header>
     <nav className="dock" aria-label="Mobile navigation">
-      {[pages[0], pages[1], pages[3], pages[7]].map(({ id, icon: Icon, label }) => (
-        <button key={id} onClick={() => go(id)} aria-current={active === id ? 'page' : undefined}>
-          <Icon />{id === 'puzzles' ? 'Puzzles' : label}
-        </button>
-      ))}
+      {primary.map(({ id, label, icon }) => link(id, label, icon))}
       <button onClick={() => menu.current?.showModal()}><Menu/>More</button>
     </nav>
     <dialog ref={menu} className="club-dialog more" aria-label="More options"
       onClick={e => { if (e.target === menu.current) menu.current.close(); }}>
       <div>
         <div className="section-heading"><h2>More</h2><button aria-label="Close menu" onClick={() => menu.current?.close()}><X/></button></div>
-        <div className="side-links">{links[2]}{links.slice(4, 7)}{utilities}</div>
+        <div className="side-links">
+          {morePages.map(({ id, label, icon }) => link(id, label, icon))}
+          {utilities}
+        </div>
         {membership}
       </div>
     </dialog>

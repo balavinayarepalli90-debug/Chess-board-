@@ -1,59 +1,21 @@
-.kf-dialog {
-  width: calc(100% - 1.5rem);
-  max-height: min(92dvh, 56rem);
-  margin: auto;
-  padding: 0;
-  overflow: hidden;
-  color: #f5f6ff;
-  background: var(--panel, #16182a);
-  border: 1px solid var(--line, #36384d);
-  border-radius: 1.25rem;
-  box-shadow: 0 28px 100px #0008;
-  color-scheme: dark;
-}
-
-.kf-dialog::backdrop {
-  background: #050617b8;
-  backdrop-filter: blur(5px);
-}
-
-.kf-dialog :focus-visible {
-  outline: 2px solid var(--accent, #c4b5fd);
-  outline-offset: 2px;
-}
-
-.kf-dialog [data-tier="free"] { --tier: #c5b5ff; }
-.kf-dialog [data-tier="plus"] { --tier: #66e2cc; }
-.kf-dialog [data-tier="pro"] { --tier: #8cbaff; }
-.kf-dialog [data-tier="royal"] { --tier: #ffd477; }
-
+.kf-dialog { color: var(--ink, #efeae0); background: var(--panel, #1a1816); border: 1px solid var(--line, #2b2723); border-radius: 10px; }
+.kf-dialog::backdrop { background: #090807cc; }
+.kf-dialog [data-tier] { --tier: #968e82; }
+.kf-dialog [aria-current="true"] { --tier: #c89b54; }
 .kf-tier {
-  background: linear-gradient(155deg, color-mix(in srgb, var(--tier) 10%, transparent), transparent 70%),
-              var(--bg, #10111e);
-  border: 1px solid color-mix(in srgb, var(--tier) 21%, transparent);
-  border-radius: 1rem;
-  padding: 1rem;
+  padding: 16px;
+  background: transparent;
+  border: 1px solid var(--line, #2b2723);
+  border-radius: 10px;
 }
-
-.kf-tier[aria-current="true"] {
-  border-color: var(--tier);
-}
-
-.kf-tier h3 {
-  background:
-    radial-gradient(circle at 98% 50%, currentColor 1.5px, transparent 2px),
-    radial-gradient(circle at 89% 15%, currentColor 1px, transparent 1.5px),
-    radial-gradient(circle at 83% 70%, currentColor 0.5px, transparent 1px);
-  color: var(--tier);
-}
-
+.kf-tier[aria-current="true"] { border-color: var(--accent, #c89b54); }
+.kf-tier h3 { color: var(--tier); font-family: "Newsreader Variable", Georgia, serif; font-weight: 500; }
 .kf-field {
   width: 100%;
-  min-width: 0;
-  height: 2.75rem;
-  padding: 0 .875rem;
-  background: var(--bg, #10111e);
-  border: 1px solid var(--line, #36384d);
-  border-radius: .75rem;
-  font-size: 1rem;
+  height: 42px;
+  padding: 0 12px;
+  color: var(--ink, #efeae0);
+  background: var(--bg, #121110);
+  border: 1px solid var(--line, #2b2723);
+  border-radius: 6px;
 }

@@ -217,7 +217,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
             >
               <Icon size={16} />
               {label}
-              {locked && <Lock size={12} aria-label="Locked" />}
+              {locked && <Lock className="lock-mark" size={12} aria-label="Locked" />}
             </button>
           );
         })}
