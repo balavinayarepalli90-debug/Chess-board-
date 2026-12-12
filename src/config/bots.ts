@@ -1,4 +1,4 @@
-import { BotProfile, TimeControl } from '../types/chess';
+import type { BotProfile, TimeControl } from '../types/chess';
 
 export const BOT_PROFILES: BotProfile[] = [
   {

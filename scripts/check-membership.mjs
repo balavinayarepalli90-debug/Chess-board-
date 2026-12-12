@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FEATURES, PLANS, hasBot, hasFeature, includesPlan } from '../src/config/pricing.ts';
+import { BOT_PROFILES } from '../src/config/bots.ts';
 import { lookupCode } from '../src/billing/codes.ts';
 
 const tiers = ['free', 'plus', 'pro', 'royal'];
@@ -11,11 +12,11 @@ for (const [index, plan] of tiers.entries()) {
     const min = plusFeatures.includes(key) ? 1 : key === 'royal_bot' ? 3 : 2;
     assert.equal(hasFeature(plan, key), index >= min, `${plan}: ${key}`);
   }
-  assert.equal(hasBot(plan, { id: 'pawn-pip', tier: 'free' }), true);
-  for (const id of ['sharp-nadia', 'master-aria']) {
-    assert.equal(hasBot(plan, { id, tier: 'pro' }), index >= 2);
+  assert.equal(BOT_PROFILES.filter(bot => hasBot(plan, bot)).length, [6, 6, 8, 9][index]);
+  for (const bot of BOT_PROFILES) {
+    const min = bot.id === 'grandmaster-rex' ? 3 : ['sharp-nadia', 'master-aria'].includes(bot.id) ? 2 : 0;
+    assert.equal(hasBot(plan, bot), index >= min, `${plan}: ${bot.id}`);
   }
-  assert.equal(hasBot(plan, { id: 'grandmaster-rex', tier: 'royal' }), index === 3);
   for (const [otherIndex, other] of tiers.entries()) {
     assert.equal(includesPlan(plan, other), index >= otherIndex);
   }
