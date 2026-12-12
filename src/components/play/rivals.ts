@@ -1,4 +1,4 @@
-import { Chess, type Move } from 'chess.js';
+import { Chess, DEFAULT_POSITION, type Move } from 'chess.js';
 import type { BotProfile, PieceColor, StoredGame } from '../../types/chess';
 import { chooseBotMove } from '../../engine/botEngine';
 
@@ -151,8 +151,11 @@ const rivals: Record<string, Rival> = {
 
 // Favor each rival's own repertoire, while leaving room for surprises on rematches.
 export async function playRival(chess: Chess, bot: BotProfile, history: Move[]) {
-  const start = history.length === 0 ? 0 : history.length === 1 ? ['e4', 'd4'].indexOf(history[0].san) + 1 : -1;
-  const signature = (history.length === 0 || start > 0) && rivals[bot.id].book[start];
+  const [white, againstE4, againstD4] = rivals[bot.id].book;
+  const first = history[0];
+  const signature = chess.fen() === DEFAULT_POSITION ? white
+    : history.length !== 1 || first.before !== DEFAULT_POSITION ? null
+    : first.san === 'e4' ? againstE4 : first.san === 'd4' ? againstD4 : null;
   const legal = chess.moves({ verbose: true });
   if (signature && Math.random() < 0.75 && legal.some(m => m.lan === signature)) {
     await new Promise(resolve => setTimeout(resolve, 360));
@@ -195,30 +198,49 @@ export function conversation(bot: BotProfile, color: PieceColor, moves: Move[], 
       const prior = moves.slice(0, moves.length - pair.length).filter(m =>
         m.color === forcing.color && (forcing.san.includes('+') ? m.san.includes('+') : m.captured));
       message = comment(voice, forcing, forcing.color !== color, prior.length) ?? message;
-    } else if (moves.length < 4) {
-      message = lastBot ? `${lastBot.san}. ${voice.plan}` : `${last.san}, huh? ${voice.luck}`;
-    } else {
-      const move = lastBot ?? last;
-      message = `${move.san}. ${moves.length % 6 < 2 ? voice.challenge : voice.plan}`;
-    }
+    } else if (moves.length <= 2) {
+      message = lastBot ? `${lastBot.san}. ${voice.plan}` : `${last.san}, huh? Let’s see…`;
+    } else if (lastBot) message = quietMove(lastBot, moves);
   }
 
   const replies = result
-    ? [['Good game!', voice.luck], ['Next time…', voice.challenge]]
+    ? [['Good game!', voice.thanks], ['Your strategy?', voice.plan]]
     : lastBot
-      ? [['Nice move!', voice.thanks], [`Why ${lastBot.san}?`, explainReply(lastBot, voice)]]
+      ? [['Nice move!', voice.thanks], [`Why ${lastBot.san}?`, explainReply(lastBot)]]
       : [['Good luck!', voice.luck], ['I’ll win!', voice.challenge]];
   return { message, replies };
 }
 
-function explainReply(move: Move, voice: Rival) {
-  if (move.san.includes('+')) return `I wanted to make you answer a check. ${voice.check}`;
-  if (move.captured) return `I had my eye on your ${pieces[move.captured]}. ${voice.plan}`;
+function quietMove(move: Move, moves: Move[]) {
+  const { from, to, piece, san } = move;
+  const earlier = moves.slice(0, moves.indexOf(move));
+  const previous = earlier.at(-1);
+  if (previous && previous.piece === piece && previous.to[0] === to[0] &&
+      Number(previous.to[1]) + Number(to[1]) === 9) return `Your ${previous.san}, my ${san}. Like a mirror.`;
+  if (previous?.piece === 'q' && earlier.length < 10) return 'Your queen’s out early. What are you up to?';
+  if (earlier.at(-2)?.to === from) return `One more step for my ${pieces[piece]}. I had ${to} in mind.`;
+  if (piece === 'p' && (move.color === 'w' ? to[1] === '7' : to[1] === '2')) return `My pawn on ${to} is one step from a crown!`;
+  if (piece === 'n') return `My knight’s landed on ${to}. Now where will it go next?`;
+  if (piece === 'b') return `I like the view down the diagonal from ${to}.`;
+  if (piece === 'q') return `Queen to ${to}. Let’s see how you answer that.`;
+  if (piece === 'r') return `I’ve got a rook on ${to} now. Mind that file.`;
+  if (piece === 'k') return `I’ll bring my king to ${to}.`;
+  return `I’m staking a claim on ${to}. Your move!`;
+}
+
+function explainReply(move: Move) {
+  if (new Chess(move.before).inCheck()) return `I had to get out of check. ${move.san} keeps my king in play.`;
+  if (move.san.includes('+')) return `I wanted to make you answer a check before you can carry on with your plan.`;
+  if (move.captured) return `I saw a chance to take your ${pieces[move.captured]} with my ${pieces[move.piece]}.`;
   if (move.san.startsWith('O-O')) return 'My king gets shelter and my rook gets closer to the center.';
   const board = new Chess(move.after);
-  const target = board.board().flat().find(p =>
-    p && p.color !== move.color && p.type !== 'p' && board.attackers(p.square, move.color).includes(move.to));
-  return target
-    ? `From ${move.to} I can put pressure on your ${pieces[target.type]} on ${target.square}.`
-    : `I like my ${pieces[move.piece]} on ${move.to}. ${voice.plan}`;
+  const targets = board.board().flat().filter(p =>
+    p && p.color !== move.color && board.attackers(p.square, move.color).includes(move.to));
+  const target = targets.find(p => p?.type !== 'p') ?? targets[0];
+  if (target) return `From ${move.to} I can put pressure on your ${pieces[target.type]} on ${target.square}.`;
+  const center = (['e4', 'd4', 'e5', 'd5'] as const).find(square =>
+    board.attackers(square, move.color).includes(move.to));
+  if (center) return `From ${move.to} my ${pieces[move.piece]} helps control ${center}. I want a say in the center.`;
+  if (move.piece === 'p') return `I’m making space behind my pawn on ${move.to}.`;
+  return `I want to try a different route for my ${pieces[move.piece]}. Let’s see if it works.`;
 }

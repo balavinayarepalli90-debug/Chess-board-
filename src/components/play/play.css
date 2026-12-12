@@ -84,6 +84,7 @@
 .rv-name:hover { color: var(--accent); }
 .rv-bubble {
   grid-column: 1/-1;
+  min-height: calc(2lh + 16px);
   background: #ffffff0b;
   border-radius: 4px 14px 14px;
   font-size: 14px;
@@ -217,7 +218,8 @@
   gap: 3px;
   top: 6px;
   right: 6px;
-  font: 800 11px/1.2 inherit;
+  font-size: 11px;
+  font-weight: 800;
   background: #20152ff0;
   color: #ffd89c;
   padding: 5px;
@@ -231,6 +233,7 @@
 .rv-random { background: linear-gradient(90deg, #fff 50%, #0d0b15 50%); }
 @media (max-width: 530px) {
   .rival-picker .rv-btn:not(.rv-primary) { padding-inline: 7px; gap: 4px; }
+  .rival-picker select { max-width: 95px; }
   .rv-roster { gap: 7px; padding-inline: 10px; }
   .rv-card { font-size: 12px; }
   .rv-card small { font-size: 10px; }
@@ -238,7 +241,17 @@
   .rv-actions button { font-size: 11px; }
   .rv-coach .rv-btn { font-size: 11px; padding-inline: 6px; }
 }
-@container (min-width: 775px) {
+@media (max-height: 540px) {
+  .rival-picker { overflow-y: auto; }
+  .rival-picker > div { max-height: none; }
+  .rv-card img { width: 60px; }
+}
+@container (max-width: 729px) {
+  .rv-layout { padding-top: 8px; gap: 6px; }
+  .rv-untimed { min-height: 44px; }
+  .rv-stage > footer { gap: 6px; }
+}
+@container (min-width: 730px) {
   .rv-layout {
     --rail: clamp(310px, 34cqw, 380px);
     --board: clamp(455px, 100dvh - 296px, 690px);

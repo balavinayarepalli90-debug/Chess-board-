@@ -125,8 +125,9 @@ function Match({ bot, playerColor, timeControl, practice, start, muted, toggleMu
     finished.current = true;
     const whiteWins = (result === 'win') === (playerColor === 'w');
     chess.setHeader('Result', result === 'draw' ? '1/2-1/2' : whiteWins ? '1-0' : '0-1');
-    chess.setHeader('White', playerColor === 'w' ? profile.displayName : bot.name);
-    chess.setHeader('Black', playerColor === 'b' ? profile.displayName : bot.name);
+    const name = profile.displayName.replace(/["\\\r\n]/g, ' ').trim() || 'Player';
+    chess.setHeader('White', playerColor === 'w' ? name : bot.name);
+    chess.setHeader('Black', playerColor === 'b' ? name : bot.name);
     chess.setHeader('Termination', termination);
     const game: StoredGame = {
       id: `bot-${Date.now()}`, date: new Date().toISOString(), mode: 'bot',
@@ -156,7 +157,7 @@ function Match({ bot, playerColor, timeControl, practice, start, muted, toggleMu
       loneKing ? 'Time out · insufficient material' : 'Time out');
   }, [finish, chess, playerColor]);
 
-  const { whiteMs, blackMs, applyIncrement } = useChessClock({
+  const { whiteMs, blackMs, applyIncrement, getSnapshot, syncClocks } = useChessClock({
     timeControl, activeTurn: turn, running: !outcome && !grading && !guard, onFlag,
   });
 
@@ -167,7 +168,7 @@ function Match({ bot, playerColor, timeControl, practice, start, muted, toggleMu
     setShowBest(undefined);
     setHintStep(0);
     setReply(undefined);
-    setConfirmResign(false);
+    if (move.color === playerColor) setConfirmResign(false);
     if (chess.isCheckmate()) {
       finish(move.color === playerColor ? 'win' : 'loss', 'Checkmate');
       return true;
@@ -237,7 +238,13 @@ function Match({ bot, playerColor, timeControl, practice, start, muted, toggleMu
   const canUndo = !outcome && !grading && (guard || playerColor === turn) && history.length >= initialPly + undoCount;
   function undo() {
     if (!canUndo) return;
-    for (let i = 0; i < undoCount; i++) chess.undo();
+    // Take back increments along with moves; keep time spent thinking.
+    const snapshot = getSnapshot();
+    for (let i = 0; i < undoCount; i++) {
+      const side = chess.undo()?.color === 'w' ? 'whiteMs' : 'blackMs';
+      snapshot[side] = Math.max(0, snapshot[side] - timeControl.incrementMs);
+    }
+    syncClocks(snapshot.whiteMs, snapshot.blackMs);
     const remaining = history.slice(0, -undoCount);
     setHistory(remaining);
     setAnnotations(prev => prev.filter(a => a.ply <= remaining.length));
@@ -344,7 +351,7 @@ function Match({ bot, playerColor, timeControl, practice, start, muted, toggleMu
       </section>
 
       <section className="rv-stage" aria-label="Bot game">
-        <header className="rv-player">
+        <header className={`rv-player ${timeControl.initialMs ? '' : 'rv-untimed'}`}>
           <div className="rv-piece"><StauntonPiece color={opposingColor} type="k" /></div>
           <div className="min-w-0 flex-1">
             <strong className="rv-opponent">{bot.name}</strong>
@@ -392,7 +399,7 @@ function Match({ bot, playerColor, timeControl, practice, start, muted, toggleMu
             <h3><Trophy size={19} />{outcome.game.result === 'win' ? 'You won!' : outcome.game.result === 'draw' ? 'Draw' : `${bot.name} won`}</h3>
             <p className="my-2 text-sm">
               {outcome.game.termination} · {practice ? 'Unrated' : <>
-                {titleFor(outcome.elo)} · {outcome.elo} Elo{' '}
+                {titleFor(outcome.elo)} · {outcome.elo} training Elo{' '}
                 <strong className={outcome.change < 0 ? 'text-rose-300' : 'text-emerald-300'}>
                   ({outcome.change > 0 ? '+' : ''}{outcome.change})
                 </strong>
