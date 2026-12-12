@@ -15,6 +15,7 @@ import { StauntonPiece } from '../pieces/StauntonPieces';
 import { BotSelectorModal, type MatchSetup } from './BotSelectorModal';
 import { TrainingPanel } from './TrainingPanel';
 import { MovePanel } from './MovePanel';
+import { RivalVoice } from './RivalVoice';
 import { conversation, playRival, portrait } from './rivals';
 import { gradeMove } from './training';
 import { getCoachEngine, type SearchResult } from '../../engine/StockfishClient';
@@ -345,6 +346,7 @@ function Match({ bot, playerColor, timeControl, practice, start, muted, toggleMu
                   {pair[0]}
                 </button>
               ))}
+              {profile.soundEnabled && <RivalVoice botId={bot.id} message={reply?.[1] ?? chat.message} />}
             </div>
           </>
         )}

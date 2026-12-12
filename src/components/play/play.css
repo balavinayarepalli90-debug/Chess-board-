@@ -92,7 +92,7 @@
   padding: 8px 11px;
 }
 .rv-bubble strong { color: #d5bcff; }
-.rv-replies { display: flex; gap: 8px; grid-column: 1/-1; }
+.rv-replies { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; grid-column: 1/-1; }
 .rv-replies .rv-btn { color: #decdff; border-radius: 30px; min-height: 33px; padding: 5px 14px; }
 .rv-player {
   display: flex;
@@ -232,6 +232,7 @@
 .rv-b { background: #0d0b15; }
 .rv-random { background: linear-gradient(90deg, #fff 50%, #0d0b15 50%); }
 @media (max-width: 530px) {
+  .rv-replies .rv-btn { padding-inline: 10px; }
   .rival-picker .rv-btn:not(.rv-primary) { padding-inline: 7px; gap: 4px; }
   .rival-picker select { max-width: 95px; }
   .rv-roster { gap: 7px; padding-inline: 10px; }
@@ -253,11 +254,11 @@
 }
 @container (min-width: 730px) {
   .rv-layout {
-    --rail: clamp(310px, 34cqw, 380px);
-    --board: clamp(455px, 100dvh - 296px, 690px);
-    grid-template-columns: minmax(0, 1fr) var(--rail);
+    --game-rail: clamp(310px, 34cqw, 380px);
+    --board: clamp(455px, 100dvh - 324px, 690px);
+    grid-template-columns: minmax(0, 1fr) var(--game-rail);
     gap: 14px 24px;
-    max-width: calc(var(--board) + var(--rail) + 62px);
+    max-width: calc(var(--board) + var(--game-rail) + 62px);
     padding-left: 38px;
     grid-template-rows: auto 1fr;
   }
