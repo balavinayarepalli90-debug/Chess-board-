@@ -1,10 +1,10 @@
 .lobby {
-  --gap: clamp(16px, 1.6vw, 23px);
-  --card-pad: clamp(20px, 2vw, 30px);
+  --gap: clamp(16px, 2.25vh, 23px);
+  --card-pad: clamp(18px, 2.55vh, 28px) clamp(20px, 2vw, 30px);
   display: grid;
   gap: var(--gap);
   grid-template-columns: minmax(0, 1fr);
-  padding-bottom: 38px;
+  padding-bottom: 20px;
 }
 .arena, .trail-feature, .rating-feature {
   position: relative;
@@ -15,7 +15,7 @@
 }
 .arena {
   background: #201947;
-  min-height: clamp(255px, 21.8vw, 328px);
+  min-height: clamp(240px, min(22vw, 32vh), 328px);
   display: flex;
   align-items: center;
   padding: 36px 4.2%;
@@ -26,8 +26,8 @@
   inset: 0;
   z-index: -1;
   background: linear-gradient(90deg, #24194a 0%, #261b5159 41%, transparent 63%),
-              url('/fox.webp') right 48% / 68% auto no-repeat;
-  mask-image: linear-gradient(90deg, transparent 31.9%, #000 43%);
+              url('/fox.webp') right 14% / auto 118% no-repeat;
+  mask-image: linear-gradient(270deg, #000 39%, transparent 60%);
 }
 .arena::after {
   content: '';
@@ -35,6 +35,12 @@
   inset: 0;
   z-index: -1;
   background: radial-gradient(ellipse at 10% 80%, #7041c341, transparent 51%),
+              radial-gradient(circle at 6% 12%, #fff8 1px, transparent 1.6px),
+              radial-gradient(circle at 31% 19%, #fff6 1px, transparent 1.6px),
+              radial-gradient(circle at 44% 35%, #fff7 1px, transparent 1.8px),
+              radial-gradient(circle at 39% 76%, #fff5 1px, transparent 1.6px),
+              radial-gradient(circle at 17% 89%, #fff6 1px, transparent 1.8px),
+              radial-gradient(circle at 2% 48%, #fff4 1px, transparent 1.6px),
               radial-gradient(circle at 2% 9%, #7552d42e, transparent 37%);
   border: 1px solid #b59aff33;
   border-radius: inherit;
@@ -82,13 +88,13 @@
   flex-direction: column;
   align-items: start;
   padding: var(--card-pad);
-  min-height: clamp(198px, 15.6vw, 226px);
+  min-height: clamp(184px, 22.5vh, 220px);
 }
 .trail-feature { background: #0a3239; }
 .trail-feature::before {
   mask-image: none;
   background: linear-gradient(90deg, #06292ff5, #0a3339c9 26%, #10353621 70%, transparent),
-              url('/pass.webp') right center / 90% auto no-repeat;
+              url('/pass.webp') right 42% / auto 132% no-repeat;
   transition: transform .45s;
 }
 .trail-feature:hover::before { transform: scale(1.035); }
@@ -118,8 +124,8 @@
 .rating-feature .feature-heading svg:first-child { color: #ffca72; }
 .rating-feature .feature-heading svg:last-child { width: 20px; color: var(--muted); }
 .rank { width: 100%; flex: 1; display: flex; flex-direction: column; }
-.rank-detail { display: flex; align-items: center; gap: 18px; padding-block: 9px; flex: 1; }
-.crest { width: clamp(85px, 7.4vw, 108px); filter: drop-shadow(0 4px 7px #110e284d); }
+.rank-detail { display: flex; align-items: center; gap: 18px; padding-block: 6px; flex: 1; }
+.crest { width: clamp(85px, 11vh, 108px); filter: drop-shadow(0 4px 7px #110e284d); }
 .rank strong { display: block; font: 950 34px/1.1 var(--heading); letter-spacing: -.036em; }
 .rank small { font-weight: 700; font-size: 17px; letter-spacing: 0; color: #dbd7e8; }
 .rank-detail span { color: var(--accent); font-weight: 720; font-size: 15px; }
@@ -140,7 +146,7 @@
 .title-ladder li { background: var(--bg); padding: 5px 9px; font-size: 13px; border-radius: 6px; }
 .title-ladder li[aria-current=true] { color: var(--accent); background: var(--wash); }
 
-.roster { margin-top: 6px; }
+.roster { margin-top: 3px; }
 .section-heading { justify-content: space-between; margin-bottom: 16px; }
 .section-heading button { display: flex; gap: 7px; align-items: center; color: var(--accent); font-size: 15px; font-weight: 700; }
 .section-heading button:hover { color: white; }
@@ -157,7 +163,7 @@
   transition: box-shadow .2s, transform .22s;
 }
 .bot-card:hover { transform: translateY(-3px); }
-.bot-card img { width: 100%; aspect-ratio: 1.19; object-fit: cover; object-position: 50% 18%; }
+.bot-card img { width: 100%; aspect-ratio: 1.24; object-fit: cover; object-position: 50% 13%; }
 .bot-card strong { display: block; margin-top: 11px; font: 850 clamp(14px, 1.24vw, 19px)/1.25 var(--heading); letter-spacing: -.02em; }
 .bot-elo { display: flex; justify-content: center; align-items: center; gap: 7px; font-size: 14px; color: #c0bdd0; font-weight: 550; margin-top: 3px; }
 .difficulty { display: inline-flex; align-items: end; gap: 2px; color: #67ddb1; }
@@ -183,11 +189,20 @@
   color: #ffde92;
 }
 @media (max-width: 1099px) {
-  .arena::before { background-size: auto, 490px auto; mask-image: linear-gradient(270deg, black 340px,transparent 490px); }
+  .arena::before { background-size: auto, auto 114%; mask-image: linear-gradient(270deg, black 32%,transparent 60%); }
   .lobby-pair { grid-template-columns: 1.17fr 1fr; }
   .trail-feature::before { background-size: auto, cover; }
   .bot-row { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .bot-card strong { font-size: 17px; }
+}
+@media (min-width: 1100px) and (max-height: 825px) {
+  .lobby { --gap: 15px; --card-pad: 16px 23px; }
+  .lobby .section-heading { margin-bottom: 12px; }
+  .arena { min-height: clamp(218px, 30vh, 245px); padding-block: 25px; }
+  .arena::before { background-size: auto, auto 124%; }
+  .bot-card img { max-height: 14vh; }
+  .bot-card { padding-bottom: 10px; }
+  .bot-card strong { margin-top: 8px; }
 }
 @media (max-width: 710px) {
   .lobby { --gap: 15px; }
