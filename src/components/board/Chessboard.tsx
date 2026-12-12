@@ -65,6 +65,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
 
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [draggingFrom, setDraggingFrom] = useState<string | null>(null);
+  const touchMoved = useRef(false);
   const [touchDrag, setTouchDrag] = useState<{
     from: string;
     piece: { color: PieceColor; type: PieceType };
@@ -299,6 +300,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   };
 
   const handleTouchPointerDown = (e: React.PointerEvent, sq: string) => {
+    touchMoved.current = false;
     if (e.pointerType !== 'touch' || !interactive) return;
     soundEngine.unlock();
     const piece = chess.get(sq as Square);
@@ -306,7 +308,8 @@ export const Chessboard: React.FC<ChessboardProps> = ({
     if (piece.color !== turn && !allowPremove) return;
 
     clearUserDrawings();
-    setSelectedSquare(sq);
+    // A stationary tap will trigger onClick. Selecting here as well immediately
+    // deselects the piece when the synthetic click arrives on a phone.
     setTouchDrag({
       from: sq,
       piece: { color: piece.color, type: piece.type },
@@ -317,6 +320,11 @@ export const Chessboard: React.FC<ChessboardProps> = ({
 
   const handleTouchPointerMove = (e: React.PointerEvent) => {
     if (!touchDrag || e.pointerType !== 'touch') return;
+    if (!touchMoved.current) {
+      if (Math.hypot(e.clientX - touchDrag.x, e.clientY - touchDrag.y) < 6) return;
+      touchMoved.current = true;
+      setSelectedSquare(touchDrag.from);
+    }
     setTouchDrag((prev) => (prev ? { ...prev, x: e.clientX, y: e.clientY } : null));
   };
 
@@ -324,6 +332,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
     if (!touchDrag || e.pointerType !== 'touch') return;
     const fromSq = touchDrag.from;
     setTouchDrag(null);
+    if (!touchMoved.current) return;
     const el = document.elementFromPoint(e.clientX, e.clientY);
     const sqEl = el?.closest('[data-square]') as HTMLElement | null;
     const targetSq = sqEl?.dataset.square;
@@ -383,7 +392,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
                 }
                 data-square={sq}
                 style={{ backgroundColor: bg }}
-                onClick={() => handleSquareClick(sq)}
+                onClick={() => { if (!touchMoved.current) handleSquareClick(sq); }}
                 onPointerDown={(e) => handleTouchPointerDown(e, sq)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => handleDrop(e, sq)}
@@ -553,7 +562,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
       )}
 
       {/* Floating ghost piece during touchscreen drag */}
-      {touchDrag && (
+      {touchDrag && touchMoved.current && (
         <div
           className="fixed z-50 w-14 h-14 pointer-events-none -translate-x-1/2 -translate-y-1/2"
           style={{ left: touchDrag.x, top: touchDrag.y }}

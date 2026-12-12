@@ -1,10 +1,19 @@
-# Chess-board- — Beginner-First Chess Trainer & Elo Coach
+# Knightfall — Chess trainer & Elo coach
 
-An interactive, browser-native chess web app designed to take improving beginners (starting around **329 Elo**) to **800–1200+ Elo** with a clean **Chess.com-inspired dark studio**, calibrated Elo bots, **plain-English move-by-move coaching**, post-match reviews, auto-generated blunder puzzles, endgame drills, and a **Friend System** with instant 1v1 challenge links.
+Play against nine animal rivals, challenge a friend, or follow a 15-level puzzle trail through three chapters. The app runs on GitHub Pages and saves games, membership and progress in your browser. [Design plan](./Knightfall-plan.pdf) · [Issuing membership codes](./docs/membership.md)
+
+## Getting started
+
+Use Node 22.18+ and run `npm ci`, then `npm run dev`. Run `npm test` and `npm run build` before deploying. The Pages workflow publishes `dist` after a push to `main`.
+
+- **Play Bots:** pick a portrait to play as White, or use **Change bot** to set a clock and side. Rivals respond to game events and quick replies using local, scripted dialogue. With sound on, the waveform button reads replies using your browser’s speech voices where available.
+- **Progress:** new players start at 329 training Elo. Finished bot games use standard expected scores with K = 24 and a floor of 100. Club titles range from Squire to Legend. Practice, 1v1 and game reviews don’t affect ratings.
+- **Share QR:** save a PNG for the current site, Puzzle Trail, or a friend invite. Use the published site for links that work on other devices.
+- **Membership:** Free includes six rivals, unlimited trail and pack puzzles, coaching, three hints per game and three reviews per day. Plus, Pro and Royal add features and distinct themes. These are reusable local codes, not subscriptions billed by a payment service. Existing demo installs move to Free while retaining their history.
 
 ---
 
-## Project Documentation
+## Original project documentation
 
 | Document | Contents & Purpose |
 | :--- | :--- |
@@ -17,7 +26,7 @@ An interactive, browser-native chess web app designed to take improving beginner
 
 ## Core Features
 
-- **Chess.com-Inspired Left Sidebar & Dark Studio:** Clean, fast navigation across **Play**, **Puzzles**, **Review**, **Warm-Up**, **Drills**, **Friends**, and **Progress**, with classic green/cream default board + 3 switchable themes (Modern Emerald, Classic Wood, Dark Walnut).
+- **Knightfall lobby:** Responsive desktop sidebar and mobile bottom navigation with a Moonlight board and switchable board themes.
 - **Elo-Calibrated Bot Ladder (250 – 2000+ Elo):** Nine progressive bots (*Pawn Pip 250* through *Grandmaster Rex 2000+*) powered locally by **Stockfish WASM** in a Web Worker with human-like mistake tuning and optional time controls (`Untimed`, `10+0`, `15+10`, `5+3`).
 - **Live Move-by-Move Grading & Plain-English Coach:** Every move is classified (**Brilliant `!!`**, **Best `★`**, **Great `!`**, **Good `✓`**, **Inaccuracy `?!`**, **Mistake `?`**, **Blunder `??`**) with on-board circular badges and clear explanations of hanging pieces, missed captures, castling safety, and checkmate threats.
 - **Post-Match Review ("What You Did Well & What to Improve"):** Accuracy %, Estimated Game Elo, clickable Evaluation Graph, dual red/green comparison arrows, cross-game **Mistake Pattern Tracker**, and PGN import/export.
@@ -40,14 +49,14 @@ An interactive, browser-native chess web app designed to take improving beginner
 
 ---
 
-## Planned Tech Stack & Project Structure
+## Tech Stack & Project Structure
 
 - **Frontend:** React 19 + TypeScript + Vite + Tailwind CSS
 - **Chess Rules:** `chess.js`
 - **Engine:** Stockfish WASM (`stockfish.js`) in a Web Worker
 - **Friends 1v1:** Peer-to-peer WebRTC shareable room links + Pass-and-Play
 - **Storage:** Browser `localStorage` (`chess_coach_v1`)
-- **Hosting:** GitHub + Live **Vercel** deployment
+- **Hosting:** GitHub Pages
 
 ```text
 Chess-board-/
@@ -65,16 +74,3 @@ Chess-board-/
 ├── MASTER_BLUEPRINT.md
 └── Chess_Trainer_Blueprint.pdf
 ```
-
----
-
-## Quickstart (Once Scaffolded)
-
-```bash
-npm install
-npm run dev
-```
-
-## Project Status
-
-Design & specification phase complete and aligned across `MASTER_BLUEPRINT.md`, `context.md`, `README.md`, and `Chess_Trainer_Blueprint.pdf`. Ready for Phase 1 implementation.

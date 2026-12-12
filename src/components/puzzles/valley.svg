@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="land" x2=".15" y2="1">
+      <stop stop-color="#57418d"/><stop offset=".6" stop-color="#35275f"/><stop offset="1" stop-color="#1f1a43"/>
+    </linearGradient>
+    <linearGradient id="slope" x2=".2" y2="1">
+      <stop stop-color="#554290"/><stop offset="1" stop-color="#24204b"/>
+    </linearGradient>
+    <linearGradient id="river" x2=".25" y2="1">
+      <stop stop-color="#8981e5"/><stop offset=".6" stop-color="#524aaf"/><stop offset="1" stop-color="#292368"/>
+    </linearGradient>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#34295e"/><stop offset=".5" stop-color="#211f52"/><stop offset="1" stop-color="#0c0f2b"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#ffb972"/><stop offset=".3" stop-color="#fc8256" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#d37396" stop-opacity="0"/>
+    </radialGradient>
+    <path id="spruce" d="M0-100-8-71-4-73-15-51-10-53-20-32-12-37-25-14-12-18-23-4-3-9V0H3V-9L24-4 14-18 25-14 12-37 22-31 10-54 15-51 4-73 8-71Z"/>
+    <g id="tree">
+      <use href="#spruce" fill="currentColor"/>
+      <path fill="#9685fc" opacity=".24" d="M0-100-8-71-4-73 1-78-5-76ZM-4-73-15-51-10-53-5-60-9-58ZM-10-53-20-32-12-37-5-45-15-39ZM-12-37-25-14-12-18-7-26-19-20Z"/>
+    </g>
+    <g id="thicket">
+      <use href="#tree" transform="translate(-40 0) scale(.55)"/>
+      <use href="#tree" transform="translate(-21 0) scale(.81)"/>
+      <use href="#tree" transform="translate(-8 2) scale(.65)"/>
+      <use href="#tree" x="7"/>
+      <use href="#tree" transform="translate(28 3) scale(.72)"/>
+      <use href="#tree" transform="translate(43 0) scale(.45)"/>
+    </g>
+    <g id="forest">
+      <use href="#thicket" transform="translate(-66 0) scale(.76)"/>
+      <use href="#thicket"/>
+      <use href="#thicket" transform="translate(63 0) scale(.63)"/>
+    </g>
+    <g id="rocks">
+      <path fill="#1d193f" d="M-29-2-20-17-5-22 11-19 19-9 26-8 32 0-15 3Z"/>
+      <path fill="#554183" d="M-29-2-20-17-5-22 11-19-5-15-13-8-19-12Z"/>
+      <path fill="#362958" d="M-15 1-5-15 11-19 7-11-1-3ZM12-2 19-9 26-8 21-6Z"/>
+    </g>
+    <g id="cabin">
+      <path fill="#25173b" d="M-35-3V-34L-16-54 31-35V0Z"/>
+      <path fill="#422148" d="M-35-3V-34L-16-54 0-31V0Z"/>
+      <path fill="#1e1735" d="M-43-28-20-58 19-56 42-30 0-28-19-50-38-28Z"/>
+      <path fill="#765492" d="M-19-58 19-56 42-30 4-32Z"/>
+      <path fill="#c384af" d="M-43-28-20-58 19-56-18-55-37-30Z"/>
+      <path fill="#25173b" d="M11-45V-67H21V-43Z"/>
+      <path fill="#ffbc61" d="M-26-26h7v9h-7zM-16-26h7v9h-7zM9-24h10v11H9Z"/>
+      <circle fill="url(#light)" cx="-19" cy="-22" r="33"/>
+      <circle fill="url(#light)" cx="14" cy="-19" r="20"/>
+      <path fill="#f6d8fc" opacity=".23" d="M15-66c13-12-13-24 1-37 0 13 37 19 4 37Z"/>
+    </g>
+  </defs>
+  <!-- Terraced ridges below the castle -->
+  <path fill="url(#land)" d="M0 222Q88 189 234 216T486 238Q621 251 740 202T1000 225V700H0Z"/>
+  <path fill="#9977cb" opacity=".31" d="M0 228Q78 193 235 217L317 231Q113 198 0 236ZM588 232Q718 202 772 189L686 222Z"/>
+  <g color="#30245b">
+    <use href="#forest" transform="translate(41 248) scale(.89)"/>
+    <use href="#thicket" transform="translate(133 234) scale(.41)"/>
+    <use href="#forest" transform="translate(989 261) scale(.94)"/>
+    <use href="#thicket" transform="translate(912 229) scale(.32)"/>
+  </g>
+  <path fill="#261e4b" d="M0 364Q109 323 228 316T439 322Q574 327 716 277T1000 237V700H0Z"/>
+  <path fill="url(#river)" d="M657 315C409 334 334 321 309 339S474 380 420 395Q330 428 300 460T110 527Q50 548 103 597L316 700H0V510Q194 474 233 439T378 392C404 365 248 379 266 342S417 321 657 315Z"/>
+  <path fill="#ba98f7" opacity=".6" d="M266 346Q276 320 402 325L321 334ZM278 357l54 6h-42ZM224 460l53-8-31 8ZM30 519l97-19-21 8ZM30 529l29-6-5 4Z"/>
+  <g color="#211941">
+    <use href="#forest" transform="translate(849 335) scale(.62)"/>
+    <use href="#forest" transform="translate(983 351) scale(1.28)"/>
+    <use href="#thicket" transform="translate(772 335) scale(.44)"/>
+    <use href="#thicket" transform="translate(192 353) scale(.53)"/>
+    <use href="#thicket" transform="translate(236 349) scale(.39)"/>
+  </g>
+  <path fill="url(#slope)" d="M1000 324Q825 290 720 350T464 396L399 428 320 458Q270 491 125 531L0 605V700H1000Z"/>
+  <path fill="#493674" d="M0 324Q120 326 226 359L268 380Q302 404 229 432T0 481Z"/>
+  <path fill="#8666bd" opacity=".44" d="M28 480Q224 439 261 413L240 434 176 458 164 453ZM301 475Q482 367 567 400L467 404ZM727 348Q855 296 964 324Q813 317 703 376Z"/>
+  <use href="#cabin" transform="translate(706 357) scale(.78)"/>
+  <use href="#cabin" transform="translate(751 346) scale(.49)"/>
+  <use href="#thicket" color="#171638" transform="translate(800 369) scale(.58)"/>
+  <use href="#rocks" transform="translate(745 366) scale(.6)"/>
+  <use href="#forest" color="#18163a" transform="translate(0 454) scale(1.08)"/>
+  <use href="#rocks" transform="translate(133 447)"/>
+  <path fill="#161533" d="M0 395Q52 417 177 446L0 492Z"/>
+  <path fill="#251d4a" d="M1000 433Q870 449 785 476L535 477 422 482 280 517 91 564 0 573V700H1000Z"/>
+  <g color="#211b45">
+    <use href="#forest" transform="translate(329 524) scale(.9)"/>
+    <use href="#forest" transform="translate(686 543) scale(.93)"/>
+    <use href="#forest" transform="translate(795 521) scale(.55)"/>
+    <use href="#thicket" transform="translate(155 575) scale(1.08)"/>
+    <use href="#thicket" transform="translate(240 544) scale(.72)"/>
+  </g>
+  <path fill="url(#land)" d="M0 597Q125 529 240 531T433 553Q525 580 673 519T1000 471V700H0Z"/>
+  <path fill="#ac89df" opacity=".27" d="M101 562Q254 511 396 545L327 538 302 544ZM621 544Q770 476 850 484L715 523Z"/>
+  <use href="#rocks" transform="translate(280 531) scale(.68)"/>
+  <use href="#rocks" transform="translate(789 516)"/>
+  <use href="#tree" color="#161536" transform="translate(777 540) scale(.79)"/>
+  <use href="#thicket" color="#191637" transform="translate(232 553) scale(.66)"/>
+  <use href="#thicket" color="#141336" transform="translate(24 608) scale(1.42)"/>
+  <use href="#forest" color="#19173c" transform="translate(975 641) scale(1.31)"/>
+  <!-- Front bank and silhouettes -->
+  <path fill="url(#night)" d="M0 570Q127 657 307 626T650 629Q794 656 1000 563V700H0Z"/>
+  <g color="#141433">
+    <use href="#forest" transform="translate(475 690) scale(.57)"/>
+    <use href="#forest" transform="translate(118 720) scale(.97)"/>
+    <use href="#thicket" transform="translate(720 686) scale(.88)"/>
+  </g>
+  <use href="#cabin" transform="translate(325 684) scale(1.03)"/>
+  <use href="#rocks" transform="translate(392 686)"/>
+  <g color="#0d0e29">
+    <use href="#forest" transform="translate(27 723) scale(1.68)"/>
+    <use href="#forest" transform="translate(923 722) scale(1.54)"/>
+    <use href="#tree" transform="translate(991 712) scale(2.58)"/>
+    <use href="#thicket" transform="translate(238 718) scale(1.11)"/>
+  </g>
+  <path fill="#0d0e29" d="M0 636Q137 661 243 669T491 685Q601 668 729 674T1000 598V700H0Z"/>
+</svg>
