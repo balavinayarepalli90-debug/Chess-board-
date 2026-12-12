@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { Home, type Navigate } from './components/Home';
 import { Navigation } from './components/Navigation';
@@ -6,15 +6,17 @@ import { AppTab, PieceColor, StoredGame, TimeControl } from './types/chess';
 import { friendCodeToPeerId, StoreProvider, useChessStore } from './storage/store';
 import { EntitlementsProvider, useEntitlements } from './billing/useEntitlements';
 import { PricingModal } from './billing/PricingModal';
-import { PlayBotsView } from './components/play/PlayBotsView';
-import { Match1v1View } from './components/multiplayer/Match1v1View';
-import { FriendsView } from './components/friends/FriendsView';
-import { PuzzlesView } from './components/puzzles/PuzzlesView';
-import { GameplayReplayView } from './components/replay/GameplayReplayView';
-import { AnalysisView } from './components/analysis/AnalysisView';
-import { ProgressView } from './components/progress/ProgressView';
-import { ReviewView } from './components/review/ReviewView';
 import { friendPresence } from './multiplayer/peerTransport';
+
+// Keep the engine, replay tools and puzzle maps out of the initial lobby bundle.
+const PlayBotsView = lazy(() => import('./components/play/PlayBotsView').then(m => ({ default: m.PlayBotsView })));
+const Match1v1View = lazy(() => import('./components/multiplayer/Match1v1View').then(m => ({ default: m.Match1v1View })));
+const FriendsView = lazy(() => import('./components/friends/FriendsView').then(m => ({ default: m.FriendsView })));
+const PuzzlesView = lazy(() => import('./components/puzzles/PuzzlesView').then(m => ({ default: m.PuzzlesView })));
+const GameplayReplayView = lazy(() => import('./components/replay/GameplayReplayView').then(m => ({ default: m.GameplayReplayView })));
+const AnalysisView = lazy(() => import('./components/analysis/AnalysisView').then(m => ({ default: m.AnalysisView })));
+const ProgressView = lazy(() => import('./components/progress/ProgressView').then(m => ({ default: m.ProgressView })));
+const ReviewView = lazy(() => import('./components/review/ReviewView').then(m => ({ default: m.ReviewView })));
 
 interface IncomingChallenge {
   roomCode: string;
@@ -32,7 +34,6 @@ const WorkspaceApp: React.FC = () => {
   const [puzzlesInitialSection, setPuzzlesInitialSection] = useState<
     'starter' | 'mistakes' | 'warmup' | 'openings' | 'endgames'
   >('starter');
-
 
   // Room & friend challenge handoffs
   const [pendingJoinRoom, setPendingJoinRoom] = useState<string | null>(null);
@@ -89,11 +90,14 @@ const WorkspaceApp: React.FC = () => {
   }, [store.profile.friendCode]);
 
   const navigate: Navigate = (tab, botId) => {
+    if (tab === activeTab && !reviewingGame) {
+      window.scrollTo(0, 0);
+      return;
+    }
     setReviewingGame(null);
     setInitialBotId(botId);
     setPuzzlesInitialSection('starter');
     setActiveTab(tab);
-    window.scrollTo(0, 0);
   };
 
   useEffect(() => { window.scrollTo(0, 0); }, [activeTab, reviewingGame]);
@@ -170,6 +174,7 @@ const WorkspaceApp: React.FC = () => {
 
       {/* Main Workspace */}
       <main id="main-workspace">
+        <Suspense fallback={<p role="status" className="p-6 text-center text-[var(--muted)]">Loading…</p>}>
         {reviewingGame ? (
           <ReviewView
             game={reviewingGame}
@@ -205,7 +210,7 @@ const WorkspaceApp: React.FC = () => {
         ) : activeTab === 'puzzles' ? (
           <PuzzlesView
             initialSection={puzzlesInitialSection}
-            onGoPlayBot={() => setActiveTab('bots')}
+            onGoPlayBot={() => navigate('bots')}
           />
         ) : activeTab === 'replay' ? (
           <GameplayReplayView
@@ -219,6 +224,7 @@ const WorkspaceApp: React.FC = () => {
         ) : (
           <ProgressView onReviewGame={openGameReview} />
         )}
+        </Suspense>
       </main>
 
       <PricingModal />
