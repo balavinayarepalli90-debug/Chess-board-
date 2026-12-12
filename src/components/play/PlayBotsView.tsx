@@ -307,7 +307,7 @@ function Match({ bot, playerColor, timeControl, practice, start, muted, toggleMu
   const chat = useMemo(() => conversation(bot, playerColor, history.slice(initialPly), outcome?.game.result),
     [bot, playerColor, history, initialPly, outcome]);
   const arrow = showBest?.bestMoveUci ?? (live && hintStep === 2 ? best : undefined);
-  const arrows: BoardArrow[] = coachMode && arrow ? [{ from: arrow.slice(0, 2), to: arrow.slice(2, 4), color: '#7652da' }] : [];
+  const arrows: BoardArrow[] = coachMode && arrow ? [{ from: arrow.slice(0, 2), to: arrow.slice(2, 4), color: '#C89B54' }] : [];
   const grade = annotations.find(a => a.ply === ply);
   const badge = coachMode && grade ? { square: grade.to, grade: grade.grade } : null;
   const clock = (side: PieceColor) => {

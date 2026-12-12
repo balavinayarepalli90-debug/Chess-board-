@@ -41,13 +41,9 @@ export function TrailMap({ solved, open }: TrailMapProps) {
       <div className="trail-summit" />
       <div className="trail-valley" />
       <svg className="trail-road" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
-        <path d={route} stroke="#1c163a" strokeWidth="22" />
-        <path d={route} stroke="#9475bc" strokeWidth="17" />
-        <path d={route} stroke="#5d4886" strokeWidth="14" />
-        <path d={route} stroke="#d2bae6" strokeWidth="3" strokeDasharray="3 10" />
-        <path d={cleared} stroke="#c896ff" strokeWidth="17" />
-        <path d={cleared} stroke="#9b75ec" strokeWidth="13" />
-        <path d={cleared} stroke="#fff0cd" strokeWidth="4" strokeDasharray="3 10" />
+        <path d={route} stroke="#121110" strokeWidth="16" />
+        <path d={route} stroke="#EFEAE0" strokeWidth="1.5" strokeDasharray="2 7" />
+        <path d={cleared} stroke="#C89B54" strokeWidth="3" />
       </svg>
       <div className="trail-sparks" aria-hidden="true">
         {Array.from({ length: 56 }, (_, i) => (

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Lock, SearchCheck, Trophy, AlertTriangle, Activity } from 'lucide-react';
+import { Check, SearchCheck } from 'lucide-react';
 import { MistakeCategory, StoredGame } from '../../types/chess';
 import { BOT_PROFILES } from '../../config/bots';
 import { useChessStore } from '../../storage/store';
@@ -64,148 +64,91 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onReviewGame }) => {
             Friendly matches and reviews don’t count. Titles reflect your current rating here, not an official chess rank.</p>
           <ol>
             {TITLES.map(rank => (
-              <li key={rank.name} aria-current={titleFor(elo) === rank.name}>
+              <li key={rank.name} aria-current={titleFor(elo) === rank.name ? 'true' : undefined}>
                 {rank.name} <span>{rank.elo}</span>
               </li>
             ))}
           </ol>
         </div>
       </section>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-4 rounded-md bg-[#182028] border border-[#26323F]">
-          <div className="text-[11px] uppercase tracking-wider text-[#94A3B8]">Wins</div>
-          <div className="mt-1 text-2xl font-mono-tabular font-bold text-[#4ADE80]">
-            {stats.wins}
-          </div>
-        </div>
-        <div className="p-4 rounded-md bg-[#182028] border border-[#26323F]">
-          <div className="text-[11px] uppercase tracking-wider text-[#94A3B8]">Games Played</div>
-          <div className="mt-1 text-2xl font-mono-tabular font-bold text-[#F1F5F9]">
-            {stats.totalGames}
-          </div>
-        </div>
-        <div className="p-4 rounded-md bg-[#182028] border border-[#26323F]">
-          <div className="text-[11px] uppercase tracking-wider text-[#94A3B8]">Avg Accuracy</div>
-          <div className="mt-1 text-2xl font-mono-tabular font-bold text-[#38BDF8]">
-            {stats.avgAccuracy !== null ? `${stats.avgAccuracy}%` : '—'}
-          </div>
-        </div>
-        <div className="p-4 rounded-md bg-[#182028] border border-[#26323F]">
-          <div className="text-[11px] uppercase tracking-wider text-[#94A3B8]">Bots Beaten</div>
-          <div className="mt-1 text-2xl font-mono-tabular font-bold text-[#F1F5F9]">
-            {beatenBots} / {BOT_PROFILES.length}
-          </div>
-        </div>
-      </div>
+      <section className="stat-strip" aria-label="Record">
+        {[
+          ['Wins', String(stats.wins)],
+          ['Games played', String(stats.totalGames)],
+          ['Avg accuracy', stats.avgAccuracy !== null ? `${stats.avgAccuracy}%` : '—'],
+          ['Bots beaten', `${beatenBots} / ${BOT_PROFILES.length}`],
+        ].map(([label, value]) => (
+          <div key={label}><span>{label}</span><strong>{value}</strong></div>
+        ))}
+      </section>
 
       {/* Mistake Pattern Tracker + Bot Ladder */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="p-4 rounded-md bg-[#182028] border border-[#26323F] space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-[#F1F5F9] flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-[#FB8C00]" />
-              Cross-Game Mistake Pattern Tracker
-            </h3>
-            {!isPro && (
-              <span className="px-2 py-0.5 rounded bg-[#F59E0B]/15 text-[#F59E0B] text-[10px] font-semibold">
-                Pro
-              </span>
-            )}
-          </div>
-
+      <div className="ledger">
+        <section>
+          <header>
+            <h3>Cross-game mistake pattern tracker</h3>
+            {!isPro && <span className="pro-tag">PRO</span>}
+          </header>
           {!isPro ? (
-            <div className="p-4 rounded bg-[#0F1419] border border-[#26323F] space-y-2">
-              <p className="text-xs text-[#94A3B8]">
-                Track recurring error habits across all reviewed matches (Hanging Pieces, Missed
-                Free Captures, Missed Checkmates, King Safety).
-              </p>
-              <button
-                type="button"
-                onClick={() => openUpgradeModal('mistake_tracker')}
-                className="px-3 py-1.5 rounded text-xs font-semibold bg-[#4ADE80] text-[#0F1419] flex items-center gap-1.5 cursor-pointer"
-              >
-                <Lock className="w-3 h-3" />
+            <>
+              <p>Track recurring error habits across reviewed matches: hanging pieces, missed captures, missed mates, and king safety.</p>
+              <button type="button" className="brass-button" onClick={() => openUpgradeModal('mistake_tracker')}>
                 Unlock Pattern Tracker
               </button>
-            </div>
+            </>
           ) : stats.totalMistakes === 0 ? (
             <p className="text-xs text-[#94A3B8]">
               Review a completed game to start populating your mistake pattern breakdown.
             </p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="pattern">
               {(Object.keys(MISTAKE_LABELS) as MistakeCategory[]).map((cat) => {
                 const count = stats.mistakeTotals[cat];
                 const pct = Math.round((count / stats.totalMistakes) * 100);
                 return (
-                  <div key={cat} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#CBD5E1]">{MISTAKE_LABELS[cat]}</span>
-                      <span className="font-mono-tabular text-[#94A3B8]">
-                        {count} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded bg-[#0F1419] overflow-hidden">
-                      <div className="h-full bg-[#FB8C00]" style={{ width: `${pct}%` }} />
-                    </div>
+                  <div key={cat}>
+                    <span>{MISTAKE_LABELS[cat]}</span>
+                    <span className="num">{count} · {pct}%</span>
+                    <i><b style={{ width: `${pct}%` }} /></i>
                   </div>
                 );
               })}
             </div>
           )}
-        </div>
-
-        {/* Bot Ladder Trophies */}
-        <div className="p-4 rounded-md bg-[#182028] border border-[#26323F] space-y-3">
-          <h3 className="text-sm font-semibold text-[#F1F5F9] flex items-center gap-1.5">
-            <Trophy className="w-4 h-4 text-[#4ADE80]" />
-            Elo Bot Ladder Progress
-          </h3>
-          <div className="grid grid-cols-3 gap-2">
-            {BOT_PROFILES.map((bot) => {
-              const p = store.botProgress[bot.id];
-              const won = (p?.wins ?? 0) > 0;
-              return (
-                <div
-                  key={bot.id}
-                  className={`p-2 rounded border text-xs ${
-                    won
-                      ? 'bg-[#4ADE80]/10 border-[#4ADE80]/40 text-[#F1F5F9]'
-                      : 'bg-[#0F1419] border-[#26323F] text-[#94A3B8]'
-                  }`}
-                >
-                  <img className="w-9 rounded-full mb-1" src={`${import.meta.env.BASE_URL}bots/${bot.id}.webp`} alt="" />
-                  <div className="font-semibold truncate">{bot.name}</div>
-                  <div className="font-mono-tabular text-[11px] text-[#4ADE80]">
-                    {bot.elo === 2000 ? '2000+' : bot.elo}
-                  </div>
-                  <div className="font-mono-tabular text-[10px] text-[#64748B] mt-0.5">
-                    {p ? `${p.wins}W-${p.draws}D-${p.losses}L` : 'Unplayed'}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        </section>
+        <section>
+          <h3>Elo bot ladder</h3>
+          <table className="ladder">
+            <tbody>
+              {BOT_PROFILES.map(bot => {
+                const record = store.botProgress[bot.id];
+                const won = (record?.wins ?? 0) > 0;
+                return (
+                  <tr key={bot.id}>
+                    <td><img alt="" src={`${import.meta.env.BASE_URL}bots/${bot.id}.webp`} /></td>
+                    <td>{bot.name}</td>
+                    <td className="num">{bot.elo === 2000 ? '2000+' : bot.elo}</td>
+                    <td className="num">{record ? `${record.wins}W ${record.draws}D ${record.losses}L` : 'Unplayed'}</td>
+                    <td>{won && <Check className="tick" size={16} aria-label="Defeated" />}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
       </div>
 
       {/* Recent Games Table */}
-      <div className="rounded-md bg-[#182028] border border-[#26323F] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#26323F] flex items-center gap-2">
-          <Activity className="w-4 h-4 text-[#38BDF8]" />
-          <h3 className="text-sm font-semibold text-[#F1F5F9]">Recent Matches</h3>
-        </div>
+      <section className="matches">
+        <h3>Recent matches</h3>
         {store.games.length === 0 ? (
           <div className="p-6 text-center text-xs text-[#94A3B8]">
             No matches completed yet. Play a Bot or 1v1 game to record your history.
           </div>
         ) : (
-          <div className="divide-y divide-[#26323F]">
+          <div>
             {store.games.slice(0, 20).map((g) => (
-              <div
-                key={g.id}
-                className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-[#1F2933]/50"
-              >
+              <div key={g.id} className="match-row">
                 <div className="min-w-0">
                   <div className="font-medium text-[#F1F5F9] truncate">
                     vs. {g.opponentName} {g.opponentElo ? `(${g.opponentElo})` : ''}{' '}
@@ -224,31 +167,16 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onReviewGame }) => {
                   {typeof g.accuracy === 'number' && (
                     <span className="font-mono-tabular text-[#38BDF8]">{g.accuracy}%</span>
                   )}
-                  <span
-                    className={`px-2 py-0.5 rounded font-semibold uppercase text-[10px] ${
-                      g.result === 'win'
-                        ? 'bg-[#4ADE80]/15 text-[#4ADE80]'
-                        : g.result === 'loss'
-                        ? 'bg-[#E53935]/15 text-[#FCA5A5]'
-                        : 'bg-[#94A3B8]/15 text-[#CBD5E1]'
-                    }`}
-                  >
-                    {g.result}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onReviewGame(g)}
-                    className="px-2.5 py-1 rounded bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#F1F5F9] flex items-center gap-1 cursor-pointer"
-                  >
-                    <SearchCheck className="w-3.5 h-3.5 text-[#4ADE80]" />
-                    Review
+                  <span className={`result ${g.result}`}>{g.result}</span>
+                  <button type="button" onClick={() => onReviewGame(g)}>
+                    <SearchCheck size={14} /> Review
                   </button>
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };
