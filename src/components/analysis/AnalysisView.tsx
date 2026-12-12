@@ -49,7 +49,7 @@ export const AnalysisView: React.FC = () => {
         </div>
         <p className="text-xs text-[#94A3B8] leading-relaxed">
           Import any FEN or PGN, explore MultiPV engine variations side-by-side, and export
-          annotated PGNs. Unlock with Pro Coach or toggle Demo Pro in Settings.
+          annotated PGNs. Included with Pro and Royal.
         </p>
         <button
           type="button"

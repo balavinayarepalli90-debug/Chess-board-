@@ -9,6 +9,8 @@ import {
   UserProfile,
 } from '../types/chess';
 import { soundEngine } from '../audio/sound';
+import { recordGame } from './recordGame';
+import { BOARD_THEMES } from '../config/themes';
 
 const STORAGE_KEY = 'chess_coach_v1';
 
@@ -40,7 +42,7 @@ function createDefaultStore(): ChessCoachStore {
       displayName: 'Player',
       friendCode: generateFriendCode(),
       estimatedElo: 329,
-      boardTheme: 'emerald',
+      boardTheme: 'moonlight',
       autoQueen: false,
       soundEnabled: true,
       trainingAids: {
@@ -53,8 +55,9 @@ function createDefaultStore(): ChessCoachStore {
     },
     friends: [],
     subscription: {
-      plan: 'pro',
-      billingCycle: 'yearly',
+      plan: 'free',
+      codeVersion: 1,
+      billingCycle: null,
       trialEndsAt: null,
       dailyUsage: {
         date: today,
@@ -105,26 +108,26 @@ function loadStore(): ChessCoachStore {
             },
           };
 
-    const alreadyGrantedPro = localStorage.getItem('chess_coach_pro_granted_v1') === '1';
-    if (!alreadyGrantedPro) {
-      localStorage.setItem('chess_coach_pro_granted_v1', '1');
-    }
+    // Older builds granted every installation a demo Pro plan, without a code.
+    const subscription = parsed.subscription?.codeVersion === 1
+      ? parsed.subscription : defaults.subscription;
+    const theme = BOARD_THEMES[parsed.profile?.boardTheme ?? defaults.profile.boardTheme];
+    const canUseTheme = theme?.tier === 'free' || ['pro', 'royal'].includes(subscription.plan);
 
     return {
       profile: {
         ...defaults.profile,
         ...parsed.profile,
+        boardTheme: canUseTheme && theme ? theme.id : defaults.profile.boardTheme,
         trainingAids: {
           ...defaults.profile.trainingAids,
           ...(parsed.profile?.trainingAids ?? {}),
-          ...(!alreadyGrantedPro ? { dangerRadar: true, openingMeter: true } : {}),
         },
       },
       friends: Array.isArray(parsed.friends) ? parsed.friends : [],
       subscription: {
         ...defaults.subscription,
-        ...parsed.subscription,
-        ...(!alreadyGrantedPro ? { plan: 'pro' as const, billingCycle: 'yearly' as const } : {}),
+        ...subscription,
         dailyUsage,
       },
       games: Array.isArray(parsed.games) ? parsed.games : [],
@@ -230,51 +233,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const saveGame = useCallback((game: StoredGame) => {
-    setStore((prev) => {
-      const nextBotProgress = { ...prev.botProgress };
-      if (game.mode === 'bot' && game.botId) {
-        const curr = nextBotProgress[game.botId] ?? { wins: 0, draws: 0, losses: 0 };
-        nextBotProgress[game.botId] = {
-          wins: curr.wins + (game.result === 'win' ? 1 : 0),
-          draws: curr.draws + (game.result === 'draw' ? 1 : 0),
-          losses: curr.losses + (game.result === 'loss' ? 1 : 0),
-        };
-      }
-
-      let nextElo = prev.profile.estimatedElo;
-      if (game.mode === 'bot' && game.opponentElo) {
-        const expected = 1 / (1 + Math.pow(10, (game.opponentElo - nextElo) / 400));
-        const actual = game.result === 'win' ? 1 : game.result === 'draw' ? 0.5 : 0;
-        nextElo = Math.max(100, Math.round(nextElo + 24 * (actual - expected)));
-      }
-
-      const nextFriends = prev.friends.map((f) => {
-        if (game.friendCode && f.friendCode.toUpperCase() === game.friendCode.toUpperCase()) {
-          return {
-            ...f,
-            wins: f.wins + (game.result === 'win' ? 1 : 0),
-            draws: f.draws + (game.result === 'draw' ? 1 : 0),
-            losses: f.losses + (game.result === 'loss' ? 1 : 0),
-            lastPlayedAt: game.date,
-          };
-        }
-        return f;
-      });
-
-      const existingIdx = prev.games.findIndex((g) => g.id === game.id);
-      const nextGames =
-        existingIdx >= 0
-          ? prev.games.map((g, i) => (i === existingIdx ? game : g))
-          : [game, ...prev.games].slice(0, 100);
-
-      return {
-        ...prev,
-        profile: { ...prev.profile, estimatedElo: nextElo },
-        botProgress: nextBotProgress,
-        friends: nextFriends,
-        games: nextGames,
-      };
-    });
+    setStore(prev => recordGame(prev, game));
   }, []);
 
   const addPersonalPuzzles = useCallback((puzzles: PersonalPuzzle[]) => {

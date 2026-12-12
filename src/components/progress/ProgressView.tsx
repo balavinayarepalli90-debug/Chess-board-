@@ -4,6 +4,8 @@ import { MistakeCategory, StoredGame } from '../../types/chess';
 import { BOT_PROFILES } from '../../config/bots';
 import { useChessStore } from '../../storage/store';
 import { useEntitlements } from '../../billing/useEntitlements';
+import { ratingChange, TITLES, titleFor } from '../../rating';
+import { Rank } from './Rank';
 
 const MISTAKE_LABELS: Record<MistakeCategory, string> = {
   hanging_piece: 'Hanging Pieces',
@@ -50,15 +52,30 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onReviewGame }) => {
   }, [store.games]);
 
   const beatenBots = BOT_PROFILES.filter((b) => (store.botProgress[b.id]?.wins ?? 0) > 0).length;
+  const elo = store.profile.estimatedElo;
 
   return (
     <div className="max-w-[1120px] mx-auto px-4 py-5 space-y-5">
-      {/* Top KPI Row */}
+      <section className="title-ladder">
+        <Rank elo={elo} />
+        <div>
+          <h2>Club titles</h2>
+          <p>Finish bot games to change your training Elo. Stronger rivals are worth more points.
+            Friendly matches and reviews don’t count. Titles reflect your current rating here, not an official chess rank.</p>
+          <ol>
+            {TITLES.map(rank => (
+              <li key={rank.name} aria-current={titleFor(elo) === rank.name}>
+                {rank.name} <span>{rank.elo}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-4 rounded-md bg-[#182028] border border-[#26323F]">
-          <div className="text-[11px] uppercase tracking-wider text-[#94A3B8]">Estimated Elo</div>
+          <div className="text-[11px] uppercase tracking-wider text-[#94A3B8]">Wins</div>
           <div className="mt-1 text-2xl font-mono-tabular font-bold text-[#4ADE80]">
-            {store.profile.estimatedElo}
+            {stats.wins}
           </div>
         </div>
         <div className="p-4 rounded-md bg-[#182028] border border-[#26323F]">
@@ -157,6 +174,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onReviewGame }) => {
                       : 'bg-[#0F1419] border-[#26323F] text-[#94A3B8]'
                   }`}
                 >
+                  <img className="w-9 rounded-full mb-1" src={`${import.meta.env.BASE_URL}bots/${bot.id}.webp`} alt="" />
                   <div className="font-semibold truncate">{bot.name}</div>
                   <div className="font-mono-tabular text-[11px] text-[#4ADE80]">
                     {bot.elo === 2000 ? '2000+' : bot.elo}
@@ -198,6 +216,9 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onReviewGame }) => {
                   <div className="text-[11px] text-[#94A3B8]">
                     {new Date(g.date).toLocaleDateString()} • {g.moveCount} moves • {g.termination}
                   </div>
+                  {g.eloAfter != null && (
+                    <div className="text-[var(--accent)]">{g.eloAfter} · {titleFor(g.eloAfter)} ({ratingChange(g)})</div>
+                  )}
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   {typeof g.accuracy === 'number' && (

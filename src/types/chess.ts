@@ -1,7 +1,7 @@
 export type PieceColor = 'w' | 'b';
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 
-export type BoardThemeId = 'emerald' | 'wood' | 'walnut' | 'obsidian';
+export type BoardThemeId = 'moonlight' | 'emerald' | 'wood' | 'walnut' | 'obsidian';
 
 export type MoveGrade =
   | 'brilliant'
@@ -74,6 +74,8 @@ export interface StoredGame {
   mode: 'bot' | 'online_1v1' | 'local_1v1';
   opponentName: string;
   opponentElo?: number;
+  eloBefore?: number;
+  eloAfter?: number;
   botId?: string;
   friendId?: string;
   friendCode?: string;
@@ -130,7 +132,8 @@ export interface BotProgressEntry {
 }
 
 export interface SubscriptionState {
-  plan: 'free' | 'pro';
+  plan: 'free' | 'plus' | 'pro' | 'royal';
+  codeVersion: 1;
   billingCycle: 'monthly' | 'yearly' | null;
   trialEndsAt: string | null;
   dailyUsage: {
@@ -183,4 +186,4 @@ export interface BoardArrow {
   color: string;
 }
 
-export type AppTab = 'bots' | 'match1v1' | 'friends' | 'puzzles' | 'replay' | 'analysis' | 'progress';
+export type AppTab = 'home' | 'bots' | 'match1v1' | 'friends' | 'puzzles' | 'replay' | 'analysis' | 'progress';

@@ -36,7 +36,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   onPracticeMistakes,
 }) => {
   const { store, saveGame, addPersonalPuzzles } = useChessStore();
-  const { isPro, remainingDailyReviews, consumeDailyQuota, openUpgradeModal } = useEntitlements();
+  const { isPro, canUseFeature, remainingDailyReviews, consumeDailyQuota, openUpgradeModal } = useEntitlements();
+  const unlimited = canUseFeature('unlimited_reviews');
 
   const [review, setReview] = useState<FullGameReview | null>(null);
   const [studyPlan, setStudyPlan] = useState<PersonalizedStudyPlan | null>(null);
@@ -50,16 +51,12 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     let cancelled = false;
 
     const run = async () => {
-      if (!isPro && remainingDailyReviews <= 0) {
-        setQuotaReached(true);
-        return;
-      }
-      const ok = consumeDailyQuota('reviews');
-      if (!ok) {
+      if (!consumeDailyQuota('reviews')) {
         setQuotaReached(true);
         return;
       }
 
+      setQuotaReached(false);
       setAnalyzing(true);
       try {
         const res = await analyzeFullGame({
@@ -97,12 +94,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
       }
     };
 
-    run();
+    // StrictMode replays mount effects. Only charge the active review.
+    const start = window.setTimeout(run, 0);
     return () => {
+      window.clearTimeout(start);
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game.id]);
+  }, [game.id, unlimited]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -145,7 +144,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         <h2 className="text-base font-semibold text-[#F1F5F9]">Daily Free Review Limit Reached</h2>
         <p className="text-xs text-[#94A3B8] leading-relaxed">
           You have used all 3 free full-match reviews for today. Your quota resets automatically
-          tomorrow, or you can upgrade to Pro for unlimited reviews and Mistake Pattern Tracking.
+          tomorrow. Plus and higher plans include unlimited reviews.
         </p>
         <div className="flex gap-2">
           <button
@@ -160,7 +159,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             onClick={() => openUpgradeModal('unlimited_reviews')}
             className="px-3.5 py-2 rounded text-xs font-semibold bg-[#4ADE80] text-[#0F1419] cursor-pointer"
           >
-            View Pro Plan
+            View plans
           </button>
         </div>
       </div>
@@ -194,7 +193,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               {game.opponentElo ? `(${game.opponentElo} Elo)` : ''}
             </div>
             <span className="text-[11px] font-mono-tabular text-[#94A3B8]">
-              {!isPro ? `${remainingDailyReviews} free left today` : 'Pro Analysis'}
+              {!unlimited ? `${remainingDailyReviews} free left today` : 'Unlimited reviews'}
             </span>
           </div>
 

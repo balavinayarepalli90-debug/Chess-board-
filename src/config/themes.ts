@@ -13,6 +13,17 @@ export interface BoardTheme {
 }
 
 export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
+  moonlight: {
+    id: 'moonlight',
+    name: 'Moonlight',
+    tier: 'free',
+    light: '#EAE5FB',
+    dark: '#8872B2',
+    lastMoveLight: '#FBE5A5',
+    lastMoveDark: '#CCAB71',
+    coordLight: '#63508F',
+    coordDark: '#FAF8FF',
+  },
   emerald: {
     id: 'emerald',
     name: 'Modern Emerald',
