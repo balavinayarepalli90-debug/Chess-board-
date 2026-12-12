@@ -15,7 +15,7 @@ for (const [index, plan] of tiers.entries()) {
   for (const id of ['sharp-nadia', 'master-aria']) {
     assert.equal(hasBot(plan, { id, tier: 'pro' }), index >= 2);
   }
-  assert.equal(hasBot(plan, { id: 'grandmaster-rex', tier: 'pro' }), index === 3);
+  assert.equal(hasBot(plan, { id: 'grandmaster-rex', tier: 'royal' }), index === 3);
   for (const [otherIndex, other] of tiers.entries()) {
     assert.equal(includesPlan(plan, other), index >= otherIndex);
   }

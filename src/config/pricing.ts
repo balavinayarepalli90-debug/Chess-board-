@@ -39,6 +39,5 @@ export function hasFeature(plan: Plan, key: FeatureKey): boolean {
 }
 
 export function hasBot(plan: Plan, bot: BotProfile): boolean {
-  if (bot.id === 'grandmaster-rex') return hasFeature(plan, 'royal_bot');
   return includesPlan(plan, bot.tier);
 }

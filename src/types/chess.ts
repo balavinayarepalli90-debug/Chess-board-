@@ -33,7 +33,7 @@ export interface BotProfile {
   elo: number;
   tagline: string;
   description: string;
-  tier: 'free' | 'pro';
+  tier: 'free' | 'pro' | 'royal';
   skillLevel: number;
   depth: number;
   multiPv: number;

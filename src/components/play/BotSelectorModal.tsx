@@ -38,7 +38,7 @@ export function BotSelectorModal({ bot, playerColor, timeControl, inProgress, on
   function play() {
     onClose();
     if (locked) {
-      openUpgradeModal(chosen.tier === 'royal' ? 'royal_bots' : 'pro_bots');
+      openUpgradeModal(chosen.tier === 'royal' ? 'royal_bot' : 'pro_bots');
       return;
     }
     onSelect({

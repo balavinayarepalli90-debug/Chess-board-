@@ -56,14 +56,14 @@ export function Home({ navigate }: { navigate: Navigate }) {
             const locked = !canPlayBot(bot);
             return (
               <button className="bot-card" key={bot.id}
-                onClick={() => locked ? openUpgradeModal(bot.id === 'grandmaster-rex' ? 'royal_bot' : 'pro_bots') : navigate('bots', bot.id)}>
+                onClick={() => locked ? openUpgradeModal(bot.tier === 'royal' ? 'royal_bot' : 'pro_bots') : navigate('bots', bot.id)}>
                 <img alt="" src={`${import.meta.env.BASE_URL}bots/${bot.id}.webp`}/>
                 <strong>{bot.name}</strong>
                 <span className="bot-elo">
                   <span className={`difficulty difficulty-${Math.floor(index / 2)}`} aria-hidden><i/><i/><i/></span>
                   {bot.elo} Elo
                 </span>
-                {locked && <span className="access-label"><LockKeyhole size={12}/>{bot.id === 'grandmaster-rex' ? 'Royal' : 'Pro'}</span>}
+                {locked && <span className="access-label"><LockKeyhole size={12}/>{bot.tier === 'royal' ? 'Royal' : 'Pro'}</span>}
               </button>
             );
           })}
