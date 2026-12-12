@@ -1,0 +1,194 @@
+.club {
+  --side-width: clamp(210px, 17.5vw, 254px);
+  --content: 1120px;
+  --space: clamp(24px, 3.7vw, 62px);
+  --wash: color-mix(in srgb, var(--accent) 13%, transparent);
+  min-height: 100dvh;
+  padding-left: var(--side-width);
+  background: var(--bg);
+}
+.side {
+  width: var(--side-width);
+  position: fixed;
+  inset: 0 auto 0 0;
+  overflow: auto;
+  background: var(--rail);
+  border-right: 1px solid #ffffff0c;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 22px;
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 950 clamp(24px, 1.9vw, 29px)/1 var(--heading);
+  letter-spacing: -.05em;
+}
+.wordmark img { width: 41px; }
+.side .wordmark { margin: 27px auto 36px 9px; }
+.side-links { display: grid; gap: 5px; }
+.side-links button, .membership {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  color: #c5c3d6;
+  padding: 0 17px;
+  width: 100%;
+  border-radius: 12px;
+  min-height: 49px;
+  font-size: 16px;
+  font-weight: 630;
+  transition: background .15s, color .15s;
+}
+.side-links svg { width: 21px; height: 21px; color: var(--muted); }
+.side-links button[aria-current], .side-links button[aria-current] svg {
+  color: var(--accent);
+  font-weight: 790;
+}
+.side-links button[aria-current] { background: var(--wash); }
+.side-links button:hover { background: #ffffff0c; color: white; }
+.nav-divider {
+  margin: 16px 12px 4px;
+  padding: 21px 5px 2px;
+  border-top: 1px solid var(--line);
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+.side-end { margin-top: auto; padding-top: 26px; }
+.side-end .side-links { gap: 0; }
+.side-end .side-links button { min-height: 43px; font-size: 15px; }
+.membership {
+  color: #ffcf76;
+  background: linear-gradient(110deg, #ffbe5324, #ffa75b0b);
+  border: 1px solid #ffa64535;
+  gap: 10px;
+  padding: 0 14px;
+  font-weight: 800;
+  margin-bottom: 17px;
+  font-size: 15px;
+}
+.membership:hover { filter: brightness(1.18); }
+.membership svg:first-child { width: 21px; }
+.membership svg:last-child { width: 17px; margin-left: auto; }
+.club:not([data-plan=free]) .membership {
+  color: var(--accent);
+  background: var(--wash);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.club-header, .lobby {
+  width: min(var(--content), 100% - 2 * var(--space));
+  margin-inline: auto;
+}
+.club-header, .header-actions, .header-actions button, .section-heading {
+  display: flex;
+  align-items: center;
+}
+.club-header { height: 92px; justify-content: space-between; }
+.club-header h1 { font: 900 29px/1 var(--heading); letter-spacing: -.035em; }
+.header-actions { gap: 20px; }
+.header-actions button:hover { color: var(--accent); }
+.streak { gap: 4px; font-size: 14px; color: #e2deed; font-weight: 700; }
+.streak svg { color: #ffb457; width: 21px; margin-right: 2px; }
+.volume { color: var(--muted); padding: 6px; }
+.volume svg { width: 21px; }
+.profile { text-align: left; gap: 11px; position: relative; padding-left: 24px; }
+.profile::before {
+  content: ''; position: absolute; height: 28px; width: 1px;
+  background: var(--line); left: 0;
+}
+.profile-image {
+  width: 42px;
+  height: 42px;
+  background: linear-gradient(135deg, var(--wash), var(--bg)), var(--panel);
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
+  padding: 6px;
+}
+[data-plan=royal] .profile-image { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
+.identity { display: grid; font-size: 15px; line-height: 1.35; }
+.identity strong { max-width: 16ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.identity small { font-size: 13px; color: var(--muted); }
+.profile > svg { width: 16px; color: var(--muted); margin-left: 6px; }
+.dock, .club-header .wordmark, .header-actions .mobile-crown { display: none; }
+
+/* Share and mobile navigation sheets */
+.club-dialog {
+  margin: auto;
+  background: var(--panel);
+  color: #fafaff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  max-height: 92dvh;
+  width: min(410px, 94vw);
+}
+.club-dialog > div { padding: 20px; }
+.club-dialog::backdrop { background: #050415aa; backdrop-filter: blur(5px); }
+.more .membership { margin: 14px 0 0; }
+.share { text-align: center; }
+.share canvas { margin: 18px auto; border-radius: 12px; }
+.share p { font-size: 14px; color: var(--muted); }
+.share input, .qr-types { background: var(--bg); border-radius: 10px; width: 100%; font-size: 13px; }
+.share input { padding: 10px 12px; margin: 15px 0; }
+.qr-types { display: flex; padding: 4px; font-weight: 700; }
+.qr-types button { flex: 1; padding: 10px 0; border-radius: 7px; }
+.qr-types [aria-pressed=true] { color: var(--accent); background: var(--wash); }
+.club-dialog .quick-play button { flex: 1; font-size: 14px; height: 42px; padding: 0; }
+.club-dialog .quick-play svg { width: 17px; }
+.share [role=status]:not(:empty) { margin-top: 14px; }
+
+@media (max-height: 800px) {
+  .side .wordmark { margin-block: 20px 24px; }
+  .side-links button { min-height: 43px; }
+  .nav-divider { margin-top: 10px; padding-top: 14px; }
+  .side-end { padding-top: 15px; }
+  .club-header { height: 76px; }
+}
+@media (max-width: 899px) {
+  .club {
+    --space: 20px;
+    padding: 0 0 calc(80px + env(safe-area-inset-bottom));
+  }
+  .side, .club-header h1 { display: none; }
+  .club-header { height: 74px; }
+  .club-header .wordmark, .header-actions .mobile-crown { display: flex; }
+  .mobile-crown { color: #ffcc71; }
+  .mobile-crown svg { width: 20px; }
+  .dock {
+    display: flex;
+    z-index: 30;
+    position: fixed;
+    inset: auto 0 0;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--rail);
+    box-shadow: 0 -4px 15px #0002;
+  }
+  .dock button {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 4px;
+    min-height: 54px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .dock button[aria-current] { color: var(--accent); }
+  .dock svg { width: 22px; height: 22px; }
+}
+@media (max-width: 620px) {
+  .club { --space: 15px; }
+  .club-header { height: 68px; }
+  .header-actions { gap: 14px; }
+  .header-actions .volume, .streak span, .identity, .profile > svg, .profile::before { display: none; }
+  .profile { padding: 0; }
+  .profile-image { width: 35px; height: 35px; padding: 5px; }
+  .wordmark { font-size: 23px; gap: 6px; }
+  .wordmark img { width: 34px; }
+  .dock button { font-size: 11px; }
+}

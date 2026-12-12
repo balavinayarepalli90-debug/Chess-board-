@@ -1,15 +1,47 @@
 @import "tailwindcss";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/dm-sans";
+@import "./club.css";
+@import "./lobby.css";
 
 :root {
-  --bg-canvas: #0F1419;
-  --bg-panel: #182028;
-  --bg-hover: #1F2933;
-  --border-hairline: #26323F;
-  --text-primary: #F1F5F9;
-  --text-muted: #94A3B8;
-  --accent-emerald: #4ADE80;
-  --accent-sky: #38BDF8;
-  --accent-gold: #F59E0B;
+  color-scheme: dark;
+  --bg: #12111c;
+  --panel: #201f30;
+  --rail: #191824;
+  --muted: #aba9c0;
+  --line: #353348;
+  --accent: #b699ff;
+  --action: #8653ef;
+  --heading: 'Nunito Variable', system-ui, sans-serif;
+}
+
+[data-plan="plus"] {
+  --bg: #0d1a20;
+  --rail: #13232b;
+  --panel: #1a313a;
+  --line: #2c4950;
+  --accent: #69e7ce;
+  --muted: #a4bfc3;
+  --action: #0a877c;
+}
+[data-plan="pro"] {
+  --bg: #091326;
+  --rail: #101d34;
+  --panel: #192a4a;
+  --line: #304669;
+  --accent: #85c5ff;
+  --muted: #acbcdb;
+  --action: #346ad4;
+}
+[data-plan="royal"] {
+  --bg: #1b131e;
+  --rail: #271a2a;
+  --panel: #362334;
+  --line: #59404b;
+  --accent: #ffda86;
+  --muted: #c5abbf;
+  --action: #a94959;
 }
 
 * {
@@ -19,11 +51,31 @@
 html,
 body,
 #root {
-  height: 100%;
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  min-height: 100%;
+  background-color: var(--bg);
+  color: #f9f8ff;
+  font-family: 'DM Sans Variable', system-ui, sans-serif;
 }
+
+button:not(:disabled) { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+button, a { -webkit-tap-highlight-color: transparent; }
+body:has(dialog[open]) { overflow: hidden; }
+::selection { background: #8060bf; color: white; }
+
+/* Theme the original workspaces without tinting the chess pieces or grade badges. */
+.club .bg-\[\#0F1419\] { background-color: var(--bg); }
+.club .bg-\[\#182028\] { background-color: var(--panel); }
+.club .bg-\[\#1F2933\], .club .hover\:bg-\[\#1F2933\]:hover { background-color: var(--rail); }
+.club .border-\[\#26323F\] { border-color: var(--line); }
+.club .text-\[\#94A3B8\], .club .text-\[\#64748B\] { color: var(--muted); }
+.club .text-\[\#4ADE80\] { color: var(--accent); }
+.club .bg-\[\#4ADE80\] { background-color: var(--accent); }
+.club .bg-\[\#4ADE80\]:hover { filter: brightness(1.08); }
+.club .rounded-md.bg-\[\#182028\] { border-radius: 16px; }
+.club .rounded { border-radius: 8px; }
+.club .text-xs { font-size: .84rem; line-height: 1.45; }
+.club input { accent-color: var(--accent); }
 
 .font-mono-tabular {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -35,7 +87,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--accent-emerald);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
