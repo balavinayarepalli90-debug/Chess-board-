@@ -1,46 +1,44 @@
-export type FeatureKey =
-  | 'pro_bots'
-  | 'danger_radar'
-  | 'unlimited_hints'
-  | 'opening_meter'
-  | 'unlimited_reviews'
-  | 'mistake_tracker'
-  | 'personal_puzzles'
-  | 'opening_trainer'
-  | 'endgame_drills'
-  | 'daily_warmup'
-  | 'analysis_sandbox'
-  | 'pro_themes';
+import type { BotProfile } from '../types/chess';
+
+export const PLANS = ['free', 'plus', 'pro', 'royal'] as const;
+export type Plan = typeof PLANS[number];
+export type PremiumPlan = Exclude<Plan, 'free'>;
 
 export const FREE_DAILY_LIMITS = {
   reviews: 3,
-  puzzles: 15,
   hintsPerGame: 3,
 } as const;
 
-export const PRICING = {
-  monthlyPrice: '$4.99',
-  yearlyPrice: '$39.99',
-  yearlySavings: 'Save 33%',
-  stripeMonthlyUrl: import.meta.env.VITE_STRIPE_MONTHLY_URL as string | undefined,
-  stripeYearlyUrl: import.meta.env.VITE_STRIPE_YEARLY_URL as string | undefined,
-};
+export const PLAN_NAMES = { free: 'Free', plus: 'Plus', pro: 'Pro', royal: 'Royal' } as const;
 
-export const FEATURE_COMPARISON: Array<{
-  label: string;
-  free: string;
-  pro: string;
-}> = [
-  { label: 'Online 1v1 & Local Pass-and-Play', free: 'Unlimited', pro: 'Unlimited' },
-  { label: 'Friend System, Codes & H2H History', free: 'Included', pro: 'Included' },
-  { label: 'Elo-Calibrated Bots', free: '6 Bots (250–1000 Elo)', pro: 'All 9 Bots (up to 2000+)' },
-  { label: 'Live Move Grading & Blunder Guard', free: 'Included', pro: 'Included' },
-  { label: 'Smart Hints in Bot Games', free: '3 per game', pro: 'Unlimited 2-Step Hints' },
-  { label: 'Danger Radar & Opening Meter', free: '—', pro: 'Included' },
-  { label: 'Post-Game Reviews', free: '3 per day', pro: 'Unlimited + Mistake Tracker' },
-  { label: 'Starter Puzzle Packs', free: '15 per day', pro: 'Unlimited' },
-  { label: 'Fix Your Mistakes Auto-Puzzle Deck', free: '—', pro: 'Included' },
-  { label: 'Opening Trainer, Endgame Drills & Warm-Up', free: '—', pro: 'Included' },
-  { label: 'Analysis Sandbox & PGN Export', free: '—', pro: 'Included' },
-  { label: 'Board Themes', free: 'Emerald & Classic Wood', pro: '+ Dark Walnut & Obsidian' },
-];
+// Keep the lock message and the actual access check on the same tier.
+export const FEATURES = {
+  unlimited_hints: { plan: 'plus', label: 'Unlimited hints' },
+  unlimited_reviews: { plan: 'plus', label: 'Unlimited reviews' },
+  opening_meter: { plan: 'plus', label: 'Opening Meter' },
+  danger_radar: { plan: 'plus', label: 'Danger Radar' },
+  pro_bots: { plan: 'pro', label: 'Nadia and Aria' },
+  mistake_tracker: { plan: 'pro', label: 'Mistake Tracker' },
+  personal_puzzles: { plan: 'pro', label: 'Personal puzzles' },
+  opening_trainer: { plan: 'pro', label: 'Opening Trainer' },
+  endgame_drills: { plan: 'pro', label: 'Endgame drills' },
+  daily_warmup: { plan: 'pro', label: 'Daily warm-up' },
+  analysis_sandbox: { plan: 'pro', label: 'Analysis sandbox' },
+  pro_themes: { plan: 'pro', label: 'Premium board themes' },
+  royal_bot: { plan: 'royal', label: 'Grandmaster Rex' },
+} as const satisfies Record<string, { plan: PremiumPlan; label: string }>;
+
+export type FeatureKey = keyof typeof FEATURES;
+
+export function includesPlan(plan: Plan, required: Plan): boolean {
+  return PLANS.indexOf(plan) >= PLANS.indexOf(required);
+}
+
+export function hasFeature(plan: Plan, key: FeatureKey): boolean {
+  return includesPlan(plan, FEATURES[key].plan);
+}
+
+export function hasBot(plan: Plan, bot: BotProfile): boolean {
+  if (bot.id === 'grandmaster-rex') return hasFeature(plan, 'royal_bot');
+  return includesPlan(plan, bot.tier);
+}

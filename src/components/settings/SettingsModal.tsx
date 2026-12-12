@@ -1,135 +1,103 @@
-import React from 'react';
-import { Lock, X } from 'lucide-react';
-import { BoardThemeId } from '../../types/chess';
+import { Check, ChevronRight, LockKeyhole } from 'lucide-react';
+import { ClubDialog } from '../../billing/ClubDialog';
+import { useEntitlements } from '../../billing/useEntitlements';
+import { PLAN_NAMES } from '../../config/pricing';
 import { BOARD_THEMES } from '../../config/themes';
 import { useChessStore } from '../../storage/store';
-import { useEntitlements } from '../../billing/useEntitlements';
 
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
-  const { store, updateProfile, setBoardTheme } = useChessStore();
-  const { isPro, toggleDemoPlan, openUpgradeModal } = useEntitlements();
-
+export function SettingsModal({ open, onClose }: SettingsModalProps) {
+  const { store: { profile }, updateProfile, setBoardTheme } = useChessStore();
+  const { plan, canUseFeature, openUpgradeModal } = useEntitlements();
   if (!open) return null;
 
+  function showPlans(feature?: 'pro_themes') {
+    onClose();
+    openUpgradeModal(feature);
+  }
+
   return (
-    <div
-      className="fixed inset-0 bg-black/65 z-50 flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md rounded-md bg-[#182028] border border-[#26323F] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+    <ClubDialog title="Settings" onClose={onClose}>
+      <button
+        type="button"
+        data-tier={plan}
+        onClick={() => showPlans()}
+        className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3 text-left text-sm hover:border-[var(--tier)]"
       >
-        <div className="px-4 py-3 border-b border-[#26323F] flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[#F1F5F9]">Settings</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <span className="flex-1">
+          <span className="block font-semibold">Membership</span>
+          <span className="text-[var(--muted)]">
+            {plan === 'royal' ? 'View benefits' : 'Compare plans or redeem a code'}
+          </span>
+        </span>
+        <span className="font-semibold text-[var(--tier)]">
+          <span className="sr-only">Current plan: </span>{PLAN_NAMES[plan]}
+        </span>
+        <ChevronRight aria-hidden size={16} className="text-[var(--muted)]" />
+      </button>
 
-        <div className="p-4 space-y-4">
-          {/* Display Name */}
-          <div>
-            <label className="block text-xs text-[#94A3B8] mb-1">Display Name</label>
+      <label className="block text-sm font-medium">
+        Display name
+        <input
+          type="text"
+          value={profile.displayName}
+          onChange={event => updateProfile({ displayName: event.target.value })}
+          className="kf-field mt-2"
+        />
+      </label>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Board theme</legend>
+        <div className="grid grid-cols-2 gap-2 max-[370px]:grid-cols-1">
+          {Object.values(BOARD_THEMES).map(({ id, tier, light, dark, name }) => {
+            const locked = tier === 'pro' && !canUseFeature('pro_themes');
+            const active = profile.boardTheme === id && !locked;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => locked ? showPlans('pro_themes') : setBoardTheme(id)}
+                aria-pressed={active}
+                className={`flex min-h-14 cursor-pointer items-center gap-2 rounded-xl border p-2 text-left text-xs font-medium hover:bg-white/5 ${
+                  active ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--line)]'
+                }`}
+              >
+                <span
+                  className="size-8 shrink-0 rounded-md"
+                  style={{ background: `conic-gradient(${light} 25%, ${dark} 0 50%, ${light} 0 75%, ${dark} 0) 0 0 / 16px 16px` }}
+                />
+                <span className="flex-1">{name}</span>
+                {locked && (
+                  <>
+                    <span className="sr-only">Requires Pro. View plans</span>
+                    <LockKeyhole aria-hidden size={14} className="shrink-0 text-[var(--muted)]" />
+                  </>
+                )}
+                {active && <Check aria-hidden size={16} className="shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <div className="border-t border-[var(--line)] pt-2">
+        {(['autoQueen', 'soundEnabled'] as const).map(key => (
+          <label key={key} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm">
+            {key === 'autoQueen' ? 'Auto-queen in bullet and blitz' : 'Board sounds'}
             <input
-              type="text"
-              value={store.profile.displayName}
-              onChange={(e) => updateProfile({ displayName: e.target.value })}
-              className="w-full px-3 py-1.5 rounded bg-[#0F1419] border border-[#26323F] text-xs text-[#F1F5F9] focus:outline-none focus:border-[#4ADE80]"
+              type="checkbox"
+              role="switch"
+              checked={profile[key]}
+              onChange={event => updateProfile({ [key]: event.target.checked })}
+              className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-[var(--muted)] p-1 before:block before:size-4 before:rounded-full before:bg-[var(--bg)] checked:bg-[var(--accent)] checked:before:translate-x-5 forced-colors:appearance-auto"
             />
-          </div>
-
-          {/* Board Theme Picker */}
-          <div>
-            <div className="text-xs text-[#94A3B8] mb-1.5">Board Theme</div>
-            <div className="grid grid-cols-2 gap-2">
-              {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((id) => {
-                const theme = BOARD_THEMES[id];
-                const locked = theme.tier === 'pro' && !isPro;
-                const active = store.profile.boardTheme === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      if (locked) {
-                        onClose();
-                        openUpgradeModal('pro_themes');
-                        return;
-                      }
-                      setBoardTheme(id);
-                    }}
-                    className={`p-2 rounded border flex items-center justify-between text-xs cursor-pointer ${
-                      active
-                        ? 'bg-[#1F2933] border-[#4ADE80]/60 text-[#F1F5F9]'
-                        : 'bg-[#0F1419] border-[#26323F] text-[#94A3B8]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <span
-                        className="w-4 h-4 rounded-sm border border-black/30 inline-block"
-                        style={{
-                          background: `linear-gradient(135deg, ${theme.light} 50%, ${theme.dark} 50%)`,
-                        }}
-                      />
-                      {theme.name}
-                    </span>
-                    {locked && <Lock className="w-3 h-3 text-[#F59E0B]" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Gameplay Toggles */}
-          <div className="space-y-2 border-t border-[#26323F] pt-3">
-            <label className="flex items-center justify-between text-xs text-[#F1F5F9] cursor-pointer">
-              <span>Auto-Queen on Pawn Promotion (for Bullet/Blitz)</span>
-              <input
-                type="checkbox"
-                checked={store.profile.autoQueen}
-                onChange={(e) => updateProfile({ autoQueen: e.target.checked })}
-                className="accent-[#4ADE80]"
-              />
-            </label>
-            <label className="flex items-center justify-between text-xs text-[#F1F5F9] cursor-pointer">
-              <span>Board Sound Effects</span>
-              <input
-                type="checkbox"
-                checked={store.profile.soundEnabled}
-                onChange={(e) => updateProfile({ soundEnabled: e.target.checked })}
-                className="accent-[#4ADE80]"
-              />
-            </label>
-          </div>
-
-          {/* Discreet Free <-> Pro Demo Toggle */}
-          <div className="border-t border-[#26323F] pt-3 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-medium text-[#F1F5F9]">Switch Free ↔ Pro (Demo)</div>
-              <div className="text-[11px] text-[#94A3B8]">
-                Current plan: <span className="font-semibold text-[#F1F5F9] uppercase">{isPro ? 'Pro' : 'Free'}</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={toggleDemoPlan}
-              className="px-3 py-1.5 rounded text-xs font-medium bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#4ADE80] cursor-pointer"
-            >
-              {isPro ? 'Switch to Free' : 'Switch to Pro'}
-            </button>
-          </div>
-        </div>
+          </label>
+        ))}
       </div>
-    </div>
+    </ClubDialog>
   );
-};
+}

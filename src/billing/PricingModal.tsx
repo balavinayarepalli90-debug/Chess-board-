@@ -1,120 +1,166 @@
-import React, { useState } from 'react';
-import { Check, X } from 'lucide-react';
-import { FEATURE_COMPARISON, PRICING } from '../config/pricing';
+import { useState, type FormEvent } from 'react';
+import { Check, CircleCheck, Crown, Gem, KeyRound, Moon, Sparkles } from 'lucide-react';
+import { FEATURES, FREE_DAILY_LIMITS, PLAN_NAMES, PLANS, includesPlan } from '../config/pricing';
 import { useEntitlements } from './useEntitlements';
+import { ClubDialog } from './ClubDialog';
 
-export const PricingModal: React.FC = () => {
-  const { upgradeModalOpen, closeUpgradeModal, activateProDemo, isPro } = useEntitlements();
-  const [cycle, setCycle] = useState<'monthly' | 'yearly'>('yearly');
+const TIERS = {
+  free: {
+    icon: Moon,
+    benefits: [
+      'Six bot rivals & 1v1',
+      'Coaching, Elo & titles',
+      'Unlimited puzzle trail',
+      `${FREE_DAILY_LIMITS.hintsPerGame} hints per game`,
+      `${FREE_DAILY_LIMITS.reviews} reviews per day`,
+    ],
+  },
+  plus: {
+    icon: Sparkles,
+    benefits: ['Unlimited hints', 'Unlimited reviews', 'Opening Meter', 'Danger Radar'],
+  },
+  pro: {
+    icon: Gem,
+    benefits: [
+      'Nadia & Aria',
+      'Analysis sandbox',
+      'Mistake tracking & personal puzzles',
+      'Openings, endgames & daily warm-up',
+      'Premium boards',
+    ],
+  },
+  royal: {
+    icon: Crown,
+    benefits: ['All nine rivals, including Grandmaster Rex', 'Exclusive gold styling'],
+  },
+};
 
-  if (!upgradeModalOpen) return null;
+function CodeForm() {
+  const { plan, redeemCode } = useEntitlements();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
-  const handleCheckout = () => {
-    const url = cycle === 'yearly' ? PRICING.stripeYearlyUrl : PRICING.stripeMonthlyUrl;
-    if (url) {
-      window.open(url, '_blank', 'noopener,noreferrer');
-      closeUpgradeModal();
-      return;
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = event.currentTarget;
+    const code = String(new FormData(form).get('code'));
+    setPending(true);
+    setError('');
+    setNotice('');
+    try {
+      const tier = await redeemCode(code);
+      if (!tier) {
+        setError('Code not recognized. Check the characters and try again.');
+        return;
+      }
+      form.reset();
+      setNotice(includesPlan(plan, tier)
+        ? `Your ${PLAN_NAMES[plan]} plan already includes these benefits.`
+        : `${PLAN_NAMES[tier]} activated in this browser. Keep your code to use it again.`);
+    } catch {
+      setError('Could not verify this code. Open Knightfall over HTTPS in a modern browser.');
+    } finally {
+      setPending(false);
     }
-    activateProDemo(cycle);
-  };
+  }
 
   return (
-    <div
-      className="fixed inset-0 bg-black/65 z-50 flex items-center justify-center p-4"
-      onClick={closeUpgradeModal}
-    >
-      <div
-        className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-md bg-[#182028] border border-[#26323F] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="px-5 py-4 border-b border-[#26323F] flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-[#F1F5F9]">Chess-board- Plans</h2>
-            <p className="text-xs text-[#94A3B8]">
-              1v1 Multiplayer, Friends, and 6 beginner bots up to 1000 Elo are free forever.
-            </p>
+    <form onSubmit={submit} className="space-y-2">
+      {plan !== 'royal' && (
+        <>
+          <label htmlFor="membership-code" className="flex items-center gap-2 text-sm font-semibold">
+            <KeyRound aria-hidden size={16} className="text-[var(--accent)]" />
+            Membership code
+          </label>
+          <div className="flex flex-col gap-2 min-[440px]:flex-row">
+            <input
+              id="membership-code"
+              name="code"
+              type="text"
+              className="kf-field font-mono uppercase placeholder:font-sans placeholder:normal-case"
+              placeholder="Enter your code"
+              autoComplete="off"
+              spellCheck={false}
+              autoCorrect="off"
+              maxLength={80}
+              required
+              readOnly={pending}
+              aria-invalid={Boolean(error)}
+              aria-describedby="membership-feedback"
+              onChange={() => { setError(''); setNotice(''); }}
+            />
+            <button
+              type="submit"
+              disabled={pending}
+              className="h-11 cursor-pointer rounded-xl bg-[var(--accent)] px-6 text-sm font-semibold text-[#121324] hover:brightness-110 disabled:opacity-60"
+            >
+              {pending ? 'Checking…' : 'Redeem'}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={closeUpgradeModal}
-            className="text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-5 overflow-y-auto space-y-4">
-          {/* Billing cycle switcher */}
-          <div className="flex items-center justify-between flex-wrap gap-3 p-3 rounded bg-[#0F1419] border border-[#26323F]">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCycle('monthly')}
-                className={`px-3 py-1.5 rounded text-xs font-medium border cursor-pointer ${
-                  cycle === 'monthly'
-                    ? 'bg-[#1F2933] text-[#F1F5F9] border-[#4ADE80]/50'
-                    : 'text-[#94A3B8] border-transparent'
-                }`}
-              >
-                Monthly ({PRICING.monthlyPrice}/mo)
-              </button>
-              <button
-                type="button"
-                onClick={() => setCycle('yearly')}
-                className={`px-3 py-1.5 rounded text-xs font-medium border cursor-pointer ${
-                  cycle === 'yearly'
-                    ? 'bg-[#1F2933] text-[#F1F5F9] border-[#4ADE80]/50'
-                    : 'text-[#94A3B8] border-transparent'
-                }`}
-              >
-                Yearly ({PRICING.yearlyPrice}/yr • {PRICING.yearlySavings})
-              </button>
-            </div>
-
-            {isPro ? (
-              <span className="px-3 py-1.5 rounded bg-[#4ADE80]/15 text-[#4ADE80] text-xs font-semibold">
-                Pro Active
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={handleCheckout}
-                className="px-4 py-1.5 rounded text-xs font-semibold bg-[#4ADE80] hover:bg-[#3FCF74] text-[#0F1419] cursor-pointer"
-              >
-                {PRICING.stripeYearlyUrl || PRICING.stripeMonthlyUrl
-                  ? 'Continue to Checkout'
-                  : 'Start 7-Day Free Trial (Local Demo)'}
-              </button>
-            )}
-          </div>
-
-          {/* Calm Feature Comparison Table */}
-          <div className="rounded border border-[#26323F] overflow-hidden">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-[#0F1419] border-b border-[#26323F]">
-                  <th className="py-2.5 px-3 font-semibold text-[#94A3B8]">Feature</th>
-                  <th className="py-2.5 px-3 font-semibold text-[#F1F5F9]">Free ($0)</th>
-                  <th className="py-2.5 px-3 font-semibold text-[#F59E0B]">Pro Coach</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#26323F]">
-                {FEATURE_COMPARISON.map((row) => (
-                  <tr key={row.label} className="bg-[#182028]">
-                    <td className="py-2 px-3 text-[#CBD5E1]">{row.label}</td>
-                    <td className="py-2 px-3 text-[#94A3B8]">{row.free}</td>
-                    <td className="py-2 px-3 text-[#F1F5F9] font-medium flex items-center gap-1.5">
-                      <Check className="w-3.5 h-3.5 text-[#4ADE80] shrink-0" />
-                      {row.pro}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        </>
+      )}
+      <div id="membership-feedback" role="status" className="text-sm">
+        {error ? <p className="text-rose-300">{error}</p> : notice ? (
+          <p className="flex items-center gap-2 text-[var(--accent)]">
+            <CircleCheck aria-hidden size={16} className="shrink-0" />{notice}
+          </p>
+        ) : (
+          <p className="text-[var(--muted)]">
+            {plan === 'royal' ? 'All club benefits are unlocked.' : 'Codes activate in this browser. Keep yours for other devices.'}
+          </p>
+        )}
       </div>
-    </div>
+    </form>
   );
-};
+}
+
+export function PricingModal() {
+  const { plan, upgradeModalOpen, upgradeTriggerFeature, closeUpgradeModal } = useEntitlements();
+  if (!upgradeModalOpen) return null;
+  const feature = upgradeTriggerFeature && FEATURES[upgradeTriggerFeature];
+
+  return (
+    <ClubDialog title="Membership" onClose={closeUpgradeModal} wide>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span data-tier={plan} className="font-semibold text-[var(--tier)]">
+          Current plan: {PLAN_NAMES[plan]}
+        </span>
+        {feature && !includesPlan(plan, feature.plan) && (
+          <span data-tier={feature.plan}>
+            Unlock {feature.label} with <strong className="text-[var(--tier)]">{PLAN_NAMES[feature.plan]}</strong>
+            {feature.plan !== 'royal' && ' or higher'}.
+          </span>
+        )}
+      </div>
+      <div className="flex flex-col gap-5">
+        <div className="order-last grid gap-3 min-[520px]:grid-cols-2 lg:order-first lg:grid-cols-4">
+          {PLANS.map((tier, index) => {
+            const { icon: Icon, benefits } = TIERS[tier];
+            return (
+              <section key={tier} data-tier={tier} className="kf-tier" aria-current={tier === plan}>
+                <h3 className="flex items-center gap-2 text-lg font-semibold">
+                  <Icon aria-hidden size={21} />
+                  {PLAN_NAMES[tier]}
+                </h3>
+                <p className="mt-1 mb-4 text-xs font-medium text-[var(--muted)]">
+                  {index === 0 ? 'Club essentials' : `Includes ${PLAN_NAMES[PLANS[index - 1]]}`}
+                </p>
+                <ul className="space-y-2.5 text-sm leading-5">
+                  {benefits.map(benefit => (
+                    <li key={benefit} className="flex items-start gap-2">
+                      <Check aria-hidden size={15} className="mt-0.5 shrink-0 text-[var(--tier)]" />
+                      {benefit}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+        <CodeForm />
+      </div>
+    </ClubDialog>
+  );
+}
