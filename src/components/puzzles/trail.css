@@ -65,6 +65,18 @@
   background: url(./summit.svg) center / 100% 100% no-repeat;
   height: 42.86%;
 }
+.trail-summit::before {
+  content: "";
+  position: absolute;
+  left: 71.5%;
+  top: 27%;
+  translate: -50% -50%;
+  width: clamp(42px, 7cqw, 76px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff8db;
+  mask: radial-gradient(circle at 79% 26%, transparent 43%, black 44%);
+}
 .trail-valley { background: url(./valley.svg) center / 100% 100% no-repeat; }
 .trail-road { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .trail-road path { vector-effect: non-scaling-stroke; }
@@ -281,6 +293,7 @@
   .trail-score progress { width: 56px; }
   .trail-map .trail-primary { font-size: 12px; padding: 8px 12px; min-height: 36px; }
   .trail-summit { background-size: 135% 100%; background-position: 87% 0; }
+  .trail-summit::before { left: 66%; }
   .trail-summit::after {
     content: "";
     display: block;
