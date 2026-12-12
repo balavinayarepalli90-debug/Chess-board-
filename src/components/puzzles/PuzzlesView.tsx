@@ -9,10 +9,12 @@ import {
   Crown,
   Flame,
   Puzzle,
+  Route,
   ChevronRight,
 } from 'lucide-react';
 import { BoardArrow, PieceColor, PieceType } from '../../types/chess';
-import { PUZZLE_PACKS, STARTER_PUZZLES } from '../../puzzles/starterPacks';
+import { PuzzleTrail, StarterPacks } from './PuzzleTrail';
+import './trail.css';
 import { OPENING_LINES } from '../../puzzles/openings';
 import { ENDGAME_DRILLS } from '../../puzzles/endgames';
 import { useChessStore } from '../../storage/store';
@@ -22,7 +24,15 @@ import { chooseBotMove } from '../../engine/botEngine';
 import { BOT_PROFILES } from '../../config/bots';
 import { soundEngine } from '../../audio/sound';
 
-type PuzzleSection = 'starter' | 'mistakes' | 'warmup' | 'openings' | 'endgames';
+const sections = {
+  starter: { label: 'Trail', icon: Route, feature: null },
+  packs: { label: 'Packs', icon: Puzzle, feature: null },
+  mistakes: { label: 'Mistakes', icon: RotateCcw, feature: 'personal_puzzles' },
+  warmup: { label: 'Warm-up', icon: Flame, feature: 'daily_warmup' },
+  openings: { label: 'Openings', icon: BookOpen, feature: 'opening_trainer' },
+  endgames: { label: 'Endgames', icon: Crown, feature: 'endgame_drills' },
+} as const;
+type PuzzleSection = keyof typeof sections;
 
 interface PuzzlesViewProps {
   initialSection?: PuzzleSection;
@@ -34,24 +44,17 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
   onGoPlayBot,
 }) => {
   const { store, markPersonalPuzzleAttempt, completeWarmupStep } = useChessStore();
-  const { isPro, remainingDailyPuzzles, consumeDailyQuota, openUpgradeModal } = useEntitlements();
+  const { canUseFeature, openUpgradeModal } = useEntitlements();
 
-  const [section, setSection] = useState<PuzzleSection>(initialSection);
+  const [selected, setSection] = useState<PuzzleSection>(initialSection);
+  const feature = sections[selected].feature;
+  const section = feature && !canUseFeature(feature) ? 'starter' : selected;
+  const [level, setLevel] = useState<number | null>(null);
 
-  // Starter packs state
-  const [packId, setPackId] = useState<string>('free_piece');
-  const packPuzzles = useMemo(
-    () => STARTER_PUZZLES.filter((p) => p.packId === packId),
-    [packId]
-  );
-  const [puzzleIdx, setPuzzleIdx] = useState(0);
-  const [streak, setStreak] = useState(0);
+  // Personal mistakes deck state
   const [status, setStatus] = useState<'solving' | 'correct' | 'wrong'>('solving');
   const [showHint, setShowHint] = useState(false);
   const [solvedFen, setSolvedFen] = useState<string | null>(null);
-  const [quotaReached, setQuotaReached] = useState(false);
-
-  // Personal mistakes deck state
   const [personalIdx, setPersonalIdx] = useState(0);
 
   // Opening Trainer state
@@ -66,7 +69,6 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
   const [drillStatus, setDrillStatus] = useState<string>('Your move — convert the winning endgame.');
   const [drillThinking, setDrillThinking] = useState(false);
 
-  const activeStarter = packPuzzles[puzzleIdx % Math.max(1, packPuzzles.length)];
   const activePersonal =
     store.personalPuzzles[personalIdx % Math.max(1, store.personalPuzzles.length)];
   const activeOpening = OPENING_LINES.find((o) => o.id === openingId) ?? OPENING_LINES[0];
@@ -76,34 +78,6 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     setStatus('solving');
     setShowHint(false);
     setSolvedFen(null);
-  };
-
-  const handleStarterMove = (from: string, to: string, promo?: PieceType) => {
-    if (!activeStarter || status === 'correct') return false;
-    if (!isPro && remainingDailyPuzzles <= 0) {
-      setQuotaReached(true);
-      return false;
-    }
-
-    const expected = activeStarter.solutionUci[0];
-    const played = `${from}${to}${promo ?? ''}`;
-    const c = new Chess(activeStarter.fen);
-    const m = c.move({ from, to, promotion: promo ?? 'q' });
-    if (!m) return false;
-
-    if (played.startsWith(expected.slice(0, 4))) {
-      consumeDailyQuota('puzzles');
-      soundEngine.play('brilliant');
-      setSolvedFen(c.fen());
-      setStatus('correct');
-      setStreak((s) => s + 1);
-      completeWarmupStep('tacticsDrill');
-    } else {
-      soundEngine.play('blunder');
-      setStatus('wrong');
-      setStreak(0);
-    }
-    return true;
   };
 
   const handlePersonalMove = (from: string, to: string, promo?: PieceType) => {
@@ -198,74 +172,59 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
   };
 
   const switchSection = (target: PuzzleSection) => {
-    const proOnly: PuzzleSection[] = ['mistakes', 'warmup', 'openings', 'endgames'];
-    if (proOnly.includes(target) && !isPro) {
-      const keyMap = {
-        mistakes: 'personal_puzzles',
-        warmup: 'daily_warmup',
-        openings: 'opening_trainer',
-        endgames: 'endgame_drills',
-      } as const;
-      openUpgradeModal(keyMap[target as keyof typeof keyMap]);
+    const required = sections[target].feature;
+    if (required && !canUseFeature(required)) {
+      openUpgradeModal(required);
       return;
     }
+    setLevel(null);
     setSection(target);
     resetPuzzleUi();
   };
 
-  // Determine active board props for starter / mistakes
-  const currentPuzzleObj = section === 'mistakes' ? activePersonal : activeStarter;
-  const puzzleFen = solvedFen ?? currentPuzzleObj?.fen ?? new Chess().fen();
+  const puzzleFen = solvedFen ?? activePersonal?.fen ?? new Chess().fen();
   const puzzleOrientation: PieceColor = useMemo(() => {
     try {
-      return new Chess(currentPuzzleObj?.fen).turn();
+      return new Chess(activePersonal?.fen).turn();
     } catch {
       return 'w';
     }
-  }, [currentPuzzleObj]);
+  }, [activePersonal]);
 
   const hintArrows: BoardArrow[] =
-    showHint && currentPuzzleObj?.solutionUci[0]
+    showHint && activePersonal?.solutionUci[0]
       ? [
           {
-            from: currentPuzzleObj.solutionUci[0].slice(0, 2),
-            to: currentPuzzleObj.solutionUci[0].slice(2, 4),
+            from: activePersonal.solutionUci[0].slice(0, 2),
+            to: activePersonal.solutionUci[0].slice(2, 4),
             color: '#38BDF8',
           },
         ]
       : [];
 
   return (
-    <div className="max-w-[1220px] mx-auto px-4 py-4 space-y-4">
-      {/* Sub-navigation tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#26323F] pb-3">
-        {[
-          { id: 'starter' as const, label: 'Starter Packs', pro: false, icon: Puzzle },
-          { id: 'mistakes' as const, label: `Fix Your Mistakes (${store.personalPuzzles.length})`, pro: true, icon: RotateCcw },
-          { id: 'warmup' as const, label: 'Daily 5-Min Warm-Up', pro: true, icon: Flame },
-          { id: 'openings' as const, label: 'Opening Trainer', pro: true, icon: BookOpen },
-          { id: 'endgames' as const, label: 'Endgame Drill Room', pro: true, icon: Crown },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const locked = tab.pro && !isPro;
+    <div className="puzzle-view">
+      <nav className="trail-tabs" aria-label="Puzzle modes">
+        {(Object.keys(sections) as PuzzleSection[]).map((id) => {
+          const { icon: Icon, label, feature } = sections[id];
+          const locked = feature && !canUseFeature(feature);
           return (
             <button
-              key={tab.id}
+              key={id}
               type="button"
-              onClick={() => switchSection(tab.id)}
-              className={`px-3 py-1.5 rounded text-xs font-medium border flex items-center gap-1.5 cursor-pointer ${
-                section === tab.id
-                  ? 'bg-[#1F2933] text-[#F1F5F9] border-[#4ADE80]/50'
-                  : 'bg-[#182028] text-[#94A3B8] border-[#26323F] hover:text-[#F1F5F9]'
-              }`}
+              aria-pressed={section === id}
+              onClick={() => switchSection(id)}
             >
-              <Icon className="w-3.5 h-3.5" />
-              {tab.label}
-              {locked && <Lock className="w-3 h-3 text-[#F59E0B]" />}
+              <Icon size={16} />
+              {label}
+              {locked && <Lock size={12} aria-label="Locked" />}
             </button>
           );
         })}
-      </div>
+      </nav>
+
+      {section === 'starter' && <PuzzleTrail level={level} onSelect={setLevel} />}
+      {section === 'packs' && <StarterPacks />}
 
       {/* SECTION: DAILY 5-MINUTE WARM-UP */}
       {section === 'warmup' && (
@@ -288,13 +247,13 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
                 key: 'blunderPuzzles' as const,
                 title: '1. Solve 2 Personal Blunder Puzzles',
                 done: store.dailyWarmup.stepsCompleted.blunderPuzzles,
-                action: () => setSection('mistakes'),
+                action: () => switchSection('mistakes'),
               },
               {
                 key: 'tacticsDrill' as const,
                 title: '2. Complete a 300–800 Elo Tactics Drill',
                 done: store.dailyWarmup.stepsCompleted.tacticsDrill,
-                action: () => setSection('starter'),
+                action: () => switchSection('starter'),
               },
               {
                 key: 'coachGame' as const,
@@ -444,11 +403,11 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
         </div>
       )}
 
-      {/* SECTION: STARTER PACKS & FIX YOUR MISTAKES */}
-      {(section === 'starter' || section === 'mistakes') && (
+      {/* SECTION: FIX YOUR MISTAKES */}
+      {section === 'mistakes' && (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
           <div className="flex flex-col items-center">
-            {section === 'mistakes' && store.personalPuzzles.length === 0 ? (
+            {store.personalPuzzles.length === 0 ? (
               <div className="w-full max-w-[560px] p-8 rounded-md bg-[#182028] border border-[#26323F] text-center space-y-3">
                 <h3 className="text-sm font-semibold text-[#F1F5F9]">No Saved Game Mistakes Yet</h3>
                 <p className="text-xs text-[#94A3B8]">
@@ -471,11 +430,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
                     move
                   </span>
                   <span className="font-mono-tabular text-[#94A3B8]">
-                    {section === 'starter'
-                      ? isPro
-                        ? `Streak: ${streak}`
-                        : `${remainingDailyPuzzles} free left today`
-                      : `Solved ${activePersonal?.solvedCount ?? 0}x`}
+                    Solved {activePersonal?.solvedCount ?? 0}x
                   </span>
                 </div>
 
@@ -483,85 +438,39 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
                   fen={puzzleFen}
                   orientation={puzzleOrientation}
                   themeId={store.profile.boardTheme}
-                  interactive={!quotaReached && status !== 'correct'}
+                  interactive={status !== 'correct'}
                   allowedColors={[puzzleOrientation]}
                   arrows={hintArrows}
-                  onMove={section === 'mistakes' ? handlePersonalMove : handleStarterMove}
+                  onMove={handlePersonalMove}
                 />
               </div>
             )}
           </div>
 
           <div className="bg-[#182028] border border-[#26323F] rounded-md p-4 space-y-3">
-            {section === 'starter' ? (
-              <>
-                <div className="text-xs font-semibold text-[#F1F5F9]">300–800 Elo Skill Packs</div>
-                <div className="space-y-1.5">
-                  {PUZZLE_PACKS.map((pack) => (
-                    <button
-                      key={pack.id}
-                      type="button"
-                      onClick={() => {
-                        setPackId(pack.id);
-                        setPuzzleIdx(0);
-                        resetPuzzleUi();
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded text-xs border cursor-pointer ${
-                        packId === pack.id
-                          ? 'bg-[#1F2933] border-[#4ADE80]/50 text-[#F1F5F9]'
-                          : 'bg-[#0F1419] border-[#26323F] text-[#94A3B8]'
-                      }`}
-                    >
-                      <div className="font-medium">{pack.label}</div>
-                      <div className="text-[11px] text-[#64748B]">{pack.subtitle}</div>
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="space-y-1">
-                <div className="text-xs font-semibold text-[#F1F5F9]">
-                  {activePersonal?.theme ?? 'Fix Your Mistakes Deck'}
-                </div>
-                <div className="text-[11px] text-[#94A3B8]">
-                  Puzzle {store.personalPuzzles.length > 0 ? (personalIdx % store.personalPuzzles.length) + 1 : 0}{' '}
-                  of {store.personalPuzzles.length}
-                </div>
+            <div className="space-y-1">
+              <div className="text-xs font-semibold text-[#F1F5F9]">
+                {activePersonal?.theme ?? 'Fix Your Mistakes Deck'}
               </div>
-            )}
-
-            {quotaReached && (
-              <div className="p-3 rounded bg-[#0F1419] border border-[#F59E0B]/40 space-y-2 text-xs">
-                <div className="font-medium text-[#F59E0B]">15 free puzzles reached for today</div>
-                <p className="text-[#94A3B8]">
-                  Come back tomorrow when your daily quota resets, or unlock unlimited puzzles with
-                  Pro.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => openUpgradeModal('personal_puzzles')}
-                  className="px-3 py-1.5 rounded bg-[#4ADE80] text-[#0F1419] font-semibold cursor-pointer"
-                >
-                  View Pro Plan
-                </button>
+              <div className="text-[11px] text-[#94A3B8]">
+                Puzzle {store.personalPuzzles.length > 0 ? (personalIdx % store.personalPuzzles.length) + 1 : 0}{' '}
+                of {store.personalPuzzles.length}
               </div>
-            )}
+            </div>
 
-            {currentPuzzleObj && !quotaReached && (
+            {activePersonal && (
               <div className="p-3 rounded bg-[#0F1419] border border-[#26323F] space-y-2">
                 {status === 'solving' && (
                   <p className="text-xs text-[#CBD5E1]">
                     {showHint
-                      ? 'hintText' in currentPuzzleObj
-                        ? currentPuzzleObj.hintText
-                        : 'Follow the highlighted arrow to find the winning move.'
+                      ? 'Follow the highlighted arrow to find the winning move.'
                       : 'Look for undefended pieces, checks, or forcing captures.'}
                   </p>
                 )}
                 {status === 'correct' && (
                   <div className="space-y-1">
                     <div className="text-xs font-semibold text-[#4ADE80]">Correct!</div>
-                    <p className="text-xs text-[#CBD5E1]">{currentPuzzleObj.explanation}</p>
+                    <p className="text-xs text-[#CBD5E1]">{activePersonal.explanation}</p>
                   </div>
                 )}
                 {status === 'wrong' && (
@@ -579,7 +488,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowHint(true)}
-                disabled={status === 'correct' || !currentPuzzleObj}
+                disabled={status === 'correct' || !activePersonal}
                 className="flex-1 py-2 rounded text-xs font-medium bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#38BDF8] flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
               >
                 <Lightbulb className="w-3.5 h-3.5" />
@@ -588,11 +497,10 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (section === 'mistakes') setPersonalIdx((i) => i + 1);
-                  else setPuzzleIdx((i) => i + 1);
+                  setPersonalIdx((i) => i + 1);
                   resetPuzzleUi();
                 }}
-                disabled={!currentPuzzleObj}
+                disabled={!activePersonal}
                 className="flex-1 py-2 rounded text-xs font-semibold bg-[#4ADE80] hover:bg-[#3FCF74] text-[#0F1419] disabled:opacity-40 cursor-pointer"
               >
                 Next Puzzle
