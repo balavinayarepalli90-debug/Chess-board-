@@ -6,6 +6,7 @@ import { AppTab, PieceColor, StoredGame, TimeControl } from './types/chess';
 import { friendCodeToPeerId, StoreProvider, useChessStore } from './storage/store';
 import { EntitlementsProvider, useEntitlements } from './billing/useEntitlements';
 import { PricingModal } from './billing/PricingModal';
+import { PLAN_NAMES, includesPlan } from './config/pricing';
 import { friendPresence } from './multiplayer/peerTransport';
 
 // Keep the engine, replay tools and puzzle maps out of the initial lobby bundle.
@@ -27,7 +28,7 @@ interface IncomingChallenge {
 
 const WorkspaceApp: React.FC = () => {
   const { store, addFriend } = useChessStore();
-  const { plan } = useEntitlements();
+  const { plan, redeemCode } = useEntitlements();
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [initialBotId, setInitialBotId] = useState<string>();
   const [reviewingGame, setReviewingGame] = useState<StoredGame | null>(null);
@@ -46,14 +47,34 @@ const WorkspaceApp: React.FC = () => {
   } | null>(null);
   const [incomingChallenge, setIncomingChallenge] = useState<IncomingChallenge | null>(null);
   const [friendAddedBanner, setFriendAddedBanner] = useState<string | null>(null);
+  const [membershipBanner, setMembershipBanner] = useState<{ text: string; isError?: boolean } | null>(null);
 
-  // Parse URL params (?room=XXXXXX, ?addFriend=CB-XXXX&name=..., or ?trail=1)
+  // Parse URL params (?room=XXXXXX, ?addFriend=CB-XXXX&name=..., ?trail=1, or #code=KF-...)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const room = params.get('room');
     const addCode = params.get('addFriend');
     const addName = params.get('name');
-    if (params.has('trail')) {
+    const membershipCode = hashParams.get('code') || params.get('code');
+
+    if (membershipCode) {
+      window.history.replaceState({}, '', window.location.pathname);
+      const currentPlan = plan;
+      redeemCode(membershipCode)
+        .then((tier) => {
+          if (!tier) {
+            setMembershipBanner({ text: 'Membership code not recognized. Check the code and try again.', isError: true });
+          } else if (includesPlan(currentPlan, tier)) {
+            setMembershipBanner({ text: `Your ${PLAN_NAMES[currentPlan]} plan already includes ${PLAN_NAMES[tier]} benefits.` });
+          } else {
+            setMembershipBanner({ text: `${PLAN_NAMES[tier]} activated in this browser. Keep your code to use it again.` });
+          }
+        })
+        .catch(() => {
+          setMembershipBanner({ text: 'Could not verify this code. Open Knightfall over HTTPS in a modern browser.', isError: true });
+        });
+    } else if (params.has('trail')) {
       setActiveTab('puzzles');
       window.history.replaceState({}, '', window.location.pathname);
     } else if (room) {
@@ -116,6 +137,28 @@ const WorkspaceApp: React.FC = () => {
       </a>
 
       <Navigation active={reviewingGame ? 'review' : activeTab} navigate={navigate} />
+
+      {/* Membership Code Activation Banner */}
+      {membershipBanner && (
+        <div
+          role="status"
+          className={`px-4 py-2.5 flex items-center justify-between text-xs border-b ${
+            membershipBanner.isError
+              ? 'bg-[#211517] border-rose-400/40 text-rose-200'
+              : 'bg-[#1a1816] border-[#c89b54]/40 text-[#efeae0]'
+          }`}
+        >
+          <span>{membershipBanner.text}</span>
+          <button
+            type="button"
+            aria-label="Dismiss membership notice"
+            onClick={() => setMembershipBanner(null)}
+            className="text-[#968e82] hover:text-[#efeae0] cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Friend Added Confirmation Banner */}
       {friendAddedBanner && (
