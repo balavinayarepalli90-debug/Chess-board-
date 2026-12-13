@@ -228,7 +228,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ onNavigate, onOpenSettings }
             <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#A39A8E]">
               Active Tier Theme ({unlockedTiers.length}/4 unlocked)
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {TIER_ORDER.map((t: SubscriptionTier) => {
                 const isUnlocked = unlockedTiers.includes(t);
                 const isActive = activeThemeTier === t;
@@ -238,7 +238,7 @@ export const MoreView: React.FC<MoreViewProps> = ({ onNavigate, onOpenSettings }
                     type="button"
                     disabled={!isUnlocked}
                     onClick={() => setActiveThemeTier(t)}
-                    className={`px-2.5 py-1.5 rounded-[4px] border text-xs font-medium transition-colors ${
+                    className={`px-2.5 py-1.5 rounded-[4px] border text-xs font-medium whitespace-nowrap transition-colors ${
                       isActive
                         ? 'bg-[#24201C] border-[#C89B54] text-[#EFEAE0]'
                         : isUnlocked

@@ -579,24 +579,24 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
       <div className="flex flex-col items-center w-full">
         <div className="w-full max-w-[600px] flex flex-col gap-2">
           {/* Top Player Bar */}
-          <div className="flex items-center justify-between px-3 py-2 rounded-md bg-[#182028] border border-[#26323F]">
+          <div className="flex items-center justify-between px-3 py-2 rounded-[6px] bg-[#1A1816] border border-[#2B2723]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded bg-[#1F2933] border border-[#26323F] flex items-center justify-center text-xs font-semibold text-[#94A3B8]">
+              <div className="w-7 h-7 rounded-[4px] bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-xs font-semibold text-[#A39A8E]">
                 {topColor === 'w' ? 'W' : 'B'}
               </div>
               <div className="truncate">
-                <div className="text-sm font-medium text-[#F1F5F9] truncate">{topName}</div>
-                <div className="text-[11px] text-[#94A3B8]">
+                <div className="text-sm font-medium text-[#EFEAE0] truncate">{topName}</div>
+                <div className="text-[11px] text-[#A39A8E]">
                   {subMode === 'online' ? 'Fair-Play 1v1' : 'Pass & Play'}
                 </div>
               </div>
             </div>
             {!isUntimed && (
               <div
-                className={`px-3 py-1 rounded font-mono-tabular text-base font-semibold border ${
+                className={`px-3 py-1 rounded-[4px] font-mono-tabular text-base font-semibold border ${
                   turn === topColor && matchStarted && !gameOver
-                    ? 'bg-[#0F1419] text-[#F1F5F9] border-[#4ADE80]/60'
-                    : 'bg-[#0F1419] text-[#94A3B8] border-[#26323F]'
+                    ? 'bg-[#121110] text-[#EFEAE0] border-[#C89B54]/70'
+                    : 'bg-[#121110] text-[#A39A8E] border-[#2B2723]'
                 }`}
               >
                 {formatClockMs(topColor === 'w' ? clock.whiteMs : clock.blackMs)}
@@ -606,7 +606,7 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
 
           {/* Connection Reconnecting Grace Banner */}
           {subMode === 'online' && connStatus === 'reconnecting' && (
-            <div className="px-3 py-2 rounded-md bg-[#182028] border border-[#F59E0B]/50 text-xs text-[#F59E0B] flex items-center justify-between">
+            <div className="px-3 py-2 rounded-[6px] bg-[#1A1816] border border-[#C89B54]/60 text-xs text-[#C89B54] flex items-center justify-between">
               <span className="flex items-center gap-2">
                 <WifiOff className="w-3.5 h-3.5" />
                 Connection interrupted — Reconnecting...
@@ -631,24 +631,24 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
           />
 
           {/* Bottom Player Bar */}
-          <div className="flex items-center justify-between px-3 py-2 rounded-md bg-[#182028] border border-[#26323F]">
+          <div className="flex items-center justify-between px-3 py-2 rounded-[6px] bg-[#1A1816] border border-[#2B2723]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded bg-[#1F2933] border border-[#26323F] flex items-center justify-center text-xs font-semibold text-[#F1F5F9]">
+              <div className="w-7 h-7 rounded-[4px] bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-xs font-semibold text-[#EFEAE0]">
                 {bottomColor === 'w' ? 'W' : 'B'}
               </div>
               <div className="truncate">
-                <div className="text-sm font-medium text-[#F1F5F9] truncate">{bottomName}</div>
-                <div className="text-[11px] text-[#94A3B8]">
+                <div className="text-sm font-medium text-[#EFEAE0] truncate">{bottomName}</div>
+                <div className="text-[11px] text-[#A39A8E]">
                   {turn === bottomColor && !gameOver ? 'Your turn' : 'Waiting'}
                 </div>
               </div>
             </div>
             {!isUntimed && (
               <div
-                className={`px-3 py-1 rounded font-mono-tabular text-base font-semibold border ${
+                className={`px-3 py-1 rounded-[4px] font-mono-tabular text-base font-semibold border ${
                   turn === bottomColor && matchStarted && !gameOver
-                    ? 'bg-[#0F1419] text-[#F1F5F9] border-[#4ADE80]/60'
-                    : 'bg-[#0F1419] text-[#94A3B8] border-[#26323F]'
+                    ? 'bg-[#121110] text-[#EFEAE0] border-[#C89B54]/70'
+                    : 'bg-[#121110] text-[#A39A8E] border-[#2B2723]'
                 }`}
               >
                 {formatClockMs(bottomColor === 'w' ? clock.whiteMs : clock.blackMs)}
@@ -658,10 +658,10 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
 
           {/* Post-Game Summary Bar */}
           {gameOver && (
-            <div className="p-3 rounded-md bg-[#182028] border border-[#26323F] flex flex-wrap items-center justify-between gap-2">
+            <div className="p-3 rounded-[6px] bg-[#1A1816] border border-[#2B2723] flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-sm font-semibold text-[#F1F5F9]">{gameOver.headline}</div>
-                <div className="text-xs text-[#94A3B8]">{gameOver.termination}</div>
+                <div className="text-sm font-semibold text-[#EFEAE0]">{gameOver.headline}</div>
+                <div className="text-xs text-[#A39A8E]">{gameOver.termination}</div>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {subMode === 'online' && opponentFriendCode && !isAlreadyFriend && !addedOpponentFriend && (
@@ -671,9 +671,9 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                       addFriend(opponentFriendCode, opponentName);
                       setAddedOpponentFriend(true);
                     }}
-                    className="px-2.5 py-1.5 rounded text-xs font-medium bg-[#1F2933] hover:bg-[#26323F] text-[#F1F5F9] border border-[#26323F] flex items-center gap-1.5 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-[4px] text-xs font-medium bg-[#24201C] hover:bg-[#2E2924] text-[#EFEAE0] border border-[#2B2723] flex items-center gap-1.5 cursor-pointer"
                   >
-                    <UserPlus className="w-3.5 h-3.5 text-[#4ADE80]" />
+                    <UserPlus className="w-3.5 h-3.5 text-[#C89B54]" />
                     Add {opponentName} as Friend
                   </button>
                 )}
@@ -681,7 +681,7 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onReviewGame(gameOver.savedGame!)}
-                    className="px-3 py-1.5 rounded text-xs font-semibold bg-[#4ADE80] hover:bg-[#3FCF74] text-[#0F1419] flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-[4px] text-xs font-semibold bg-[#C89B54] hover:bg-[#D4A963] text-[#121110] flex items-center gap-1.5 cursor-pointer"
                   >
                     <SearchCheck className="w-3.5 h-3.5" />
                     Review This 1v1 Game
@@ -696,7 +696,7 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                       resetBoardState(selectedTc, 'w', false);
                     }
                   }}
-                  className="px-2.5 py-1.5 rounded text-xs font-medium bg-[#1F2933] hover:bg-[#26323F] text-[#F1F5F9] border border-[#26323F] flex items-center gap-1.5 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-[4px] text-xs font-medium bg-[#24201C] hover:bg-[#2E2924] text-[#EFEAE0] border border-[#2B2723] flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Rematch
@@ -710,10 +710,10 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
       {/* Right Control Panel (~360px) */}
       <aside
         aria-label="1v1 Match controls"
-        className="w-full bg-[#182028] border border-[#26323F] rounded-md flex flex-col overflow-hidden"
+        className="w-full bg-[#161412] border border-[#2B2723] rounded-[6px] flex flex-col overflow-hidden"
       >
         {/* Mode Switcher */}
-        <div className="grid grid-cols-2 border-b border-[#26323F]">
+        <div className="grid grid-cols-2 border-b border-[#2B2723]">
           <button
             type="button"
             onClick={() => {
@@ -722,13 +722,13 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
               setSubMode('local');
               resetBoardState(selectedTc, 'w', false);
             }}
-            className={`py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 border-r border-[#26323F] cursor-pointer ${
+            className={`py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 border-r border-[#2B2723] cursor-pointer ${
               subMode === 'local'
-                ? 'bg-[#1F2933] text-[#F1F5F9]'
-                : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                ? 'bg-[#24201C] text-[#EFEAE0]'
+                : 'text-[#A39A8E] hover:text-[#EFEAE0]'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
+            <Users className="w-3.5 h-3.5 text-[#C89B54]" />
             Local Pass &amp; Play
           </button>
           <button
@@ -736,26 +736,26 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
             onClick={() => setSubMode('online')}
             className={`py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
               subMode === 'online'
-                ? 'bg-[#1F2933] text-[#F1F5F9]'
-                : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                ? 'bg-[#24201C] text-[#EFEAE0]'
+                : 'text-[#A39A8E] hover:text-[#EFEAE0]'
             }`}
           >
-            <Wifi className="w-3.5 h-3.5" />
+            <Wifi className="w-3.5 h-3.5 text-[#C89B54]" />
             Online 1v1
           </button>
         </div>
 
         {/* Fair Play Notice */}
-        <div className="px-3 py-2 bg-[#0F1419]/60 border-b border-[#26323F] flex items-center justify-between text-[11px] text-[#94A3B8]">
+        <div className="px-3 py-2 bg-[#141210] border-b border-[#2B2723] flex items-center justify-between text-[11px] text-[#A39A8E]">
           <span>Pure 1v1 Mode — Engine &amp; coach aids disabled</span>
-          <span className="text-[#4ADE80] font-medium">Free</span>
+          <span className="text-[#C89B54] font-medium">Free</span>
         </div>
 
         {/* Setup / Room Controls */}
-        <div className="p-3 border-b border-[#26323F] space-y-3">
+        <div className="p-3 border-b border-[#2B2723] space-y-3">
           {/* Time Control Grid */}
           <div>
-            <div className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-wider mb-1.5">
+            <div className="text-[11px] font-medium text-[#A39A8E] uppercase tracking-wider mb-1.5">
               Time Control
             </div>
             <div className="grid grid-cols-4 gap-1.5">
@@ -768,10 +768,10 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                     setSelectedTc(tc);
                     if (!matchStarted) clock.resetClocks(tc);
                   }}
-                  className={`py-1.5 rounded text-xs font-mono-tabular font-medium border transition-colors cursor-pointer disabled:opacity-50 ${
+                  className={`py-1.5 rounded-[4px] text-xs font-mono-tabular font-medium border transition-colors cursor-pointer disabled:opacity-50 ${
                     selectedTc.id === tc.id
-                      ? 'bg-[#4ADE80]/15 text-[#4ADE80] border-[#4ADE80]/50'
-                      : 'bg-[#0F1419] text-[#94A3B8] border-[#26323F] hover:text-[#F1F5F9]'
+                      ? 'bg-[#C89B54]/15 text-[#C89B54] border-[#C89B54]/60'
+                      : 'bg-[#121110] text-[#A39A8E] border-[#2B2723] hover:text-[#EFEAE0]'
                   }`}
                 >
                   {tc.label}
@@ -782,19 +782,19 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
 
           {subMode === 'local' ? (
             <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-2 text-xs text-[#F1F5F9] cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-[#EFEAE0] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoFlipLocal}
                   onChange={(e) => setAutoFlipLocal(e.target.checked)}
-                  className="accent-[#4ADE80]"
+                  className="accent-[#C89B54]"
                 />
                 Auto-flip board after move
               </label>
               <button
                 type="button"
                 onClick={() => resetBoardState(selectedTc, 'w', false)}
-                className="px-2.5 py-1 rounded text-xs font-medium bg-[#1F2933] hover:bg-[#26323F] text-[#F1F5F9] border border-[#26323F] cursor-pointer"
+                className="px-2.5 py-1 rounded-[4px] text-xs font-medium bg-[#24201C] hover:bg-[#2E2924] text-[#EFEAE0] border border-[#2B2723] cursor-pointer"
               >
                 New Local Game
               </button>
@@ -804,16 +804,16 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
               {connStatus === 'idle' || connStatus === 'disconnected' ? (
                 <>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-[#94A3B8]">Play as:</span>
+                    <span className="text-xs text-[#A39A8E]">Play as:</span>
                     {(['w', 'b'] as PieceColor[]).map((c) => (
                       <button
                         key={c}
                         type="button"
                         onClick={() => setPreferredColor(c)}
-                        className={`px-2.5 py-1 rounded text-xs font-medium border cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-[4px] text-xs font-medium border cursor-pointer ${
                           preferredColor === c
-                            ? 'bg-[#4ADE80]/15 text-[#4ADE80] border-[#4ADE80]/50'
-                            : 'bg-[#0F1419] text-[#94A3B8] border-[#26323F]'
+                            ? 'bg-[#C89B54]/15 text-[#C89B54] border-[#C89B54]/60'
+                            : 'bg-[#121110] text-[#A39A8E] border-[#2B2723]'
                         }`}
                       >
                         {c === 'w' ? 'White' : 'Black'}
@@ -822,7 +822,7 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                     <button
                       type="button"
                       onClick={() => startHostRoom()}
-                      className="ml-auto px-3 py-1.5 rounded text-xs font-semibold bg-[#4ADE80] hover:bg-[#3FCF74] text-[#0F1419] cursor-pointer"
+                      className="ml-auto px-3 py-1.5 rounded-[4px] text-xs font-semibold bg-[#C89B54] hover:bg-[#D4A963] text-[#121110] cursor-pointer"
                     >
                       Create Room
                     </button>
@@ -835,35 +835,35 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                       onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
                       placeholder="Enter 6-char room code"
                       maxLength={8}
-                      className="flex-1 px-2.5 py-1.5 rounded bg-[#0F1419] border border-[#26323F] text-xs font-mono-tabular text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#4ADE80]"
+                      className="flex-1 px-2.5 py-1.5 rounded-[4px] bg-[#121110] border border-[#2B2723] text-xs font-mono-tabular text-[#EFEAE0] placeholder-[#756D63] focus:outline-none focus:border-[#C89B54]"
                     />
                     <button
                       type="button"
                       onClick={() => joinExistingRoom(joinCodeInput)}
-                      className="px-3 py-1.5 rounded text-xs font-medium bg-[#1F2933] hover:bg-[#26323F] text-[#F1F5F9] border border-[#26323F] cursor-pointer"
+                      className="px-3 py-1.5 rounded-[4px] text-xs font-medium bg-[#24201C] hover:bg-[#2E2924] text-[#EFEAE0] border border-[#2B2723] cursor-pointer"
                     >
                       Join
                     </button>
                   </div>
                 </>
               ) : (
-                <div className="p-2.5 rounded bg-[#0F1419] border border-[#26323F] space-y-2">
+                <div className="p-2.5 rounded-[4px] bg-[#121110] border border-[#2B2723] space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span
                         className={`w-2 h-2 rounded-full ${
                           connStatus === 'connected'
-                            ? 'bg-[#4ADE80]'
+                            ? 'bg-[#6F9E72]'
                             : connStatus === 'waiting' || connStatus === 'connecting'
-                            ? 'bg-[#38BDF8]'
-                            : 'bg-[#F59E0B]'
+                            ? 'bg-[#C89B54]'
+                            : 'bg-[#B54B3C]'
                         }`}
                       />
-                      <span className="text-xs font-medium text-[#F1F5F9] capitalize">
+                      <span className="text-xs font-medium text-[#EFEAE0] capitalize">
                         {connStatus === 'waiting' ? 'Waiting for opponent' : connStatus}
                       </span>
                     </div>
-                    <span className="font-mono-tabular text-xs font-semibold text-[#4ADE80]">
+                    <span className="font-mono-tabular text-xs font-semibold text-[#C89B54]">
                       {roomCode}
                     </span>
                   </div>
@@ -872,32 +872,32 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                     <button
                       type="button"
                       onClick={() => copyText('code', roomCode)}
-                      className="flex-1 py-1.5 rounded text-xs bg-[#182028] hover:bg-[#1F2933] border border-[#26323F] text-[#F1F5F9] flex items-center justify-center gap-1 cursor-pointer"
+                      className="flex-1 py-1.5 rounded-[4px] text-xs bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] text-[#EFEAE0] flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      {copiedKey === 'code' ? <Check className="w-3.5 h-3.5 text-[#4ADE80]" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedKey === 'code' ? <Check className="w-3.5 h-3.5 text-[#6F9E72]" /> : <Copy className="w-3.5 h-3.5 text-[#C89B54]" />}
                       {copiedKey === 'code' ? 'Copied' : 'Copy Code'}
                     </button>
                     <button
                       type="button"
                       onClick={() => copyText('link', inviteUrl)}
-                      className="flex-1 py-1.5 rounded text-xs bg-[#182028] hover:bg-[#1F2933] border border-[#26323F] text-[#F1F5F9] flex items-center justify-center gap-1 cursor-pointer"
+                      className="flex-1 py-1.5 rounded-[4px] text-xs bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] text-[#EFEAE0] flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      {copiedKey === 'link' ? <Check className="w-3.5 h-3.5 text-[#4ADE80]" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedKey === 'link' ? <Check className="w-3.5 h-3.5 text-[#6F9E72]" /> : <Copy className="w-3.5 h-3.5 text-[#C89B54]" />}
                       {copiedKey === 'link' ? 'Copied Link' : 'Copy Invite Link'}
                     </button>
                   </div>
                 </div>
               )}
 
-              {roomError && <div className="text-xs text-[#E53935]">{roomError}</div>}
+              {roomError && <div className="text-xs text-[#B54B3C]">{roomError}</div>}
             </div>
           )}
         </div>
 
         {/* Incoming Draw or Rematch Offer */}
         {incomingDrawOffer && !gameOver && (
-          <div className="px-3 py-2 bg-[#1F2933] border-b border-[#26323F] flex items-center justify-between text-xs">
-            <span className="text-[#F1F5F9]">{opponentName} offered a draw</span>
+          <div className="px-3 py-2 bg-[#24201C] border-b border-[#2B2723] flex items-center justify-between text-xs">
+            <span className="text-[#EFEAE0]">{opponentName} offered a draw</span>
             <div className="flex gap-1.5">
               <button
                 type="button"
@@ -905,7 +905,7 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                   transportRef.current?.send({ type: 'draw_accept' });
                   finalizeMatch('draw', 'Draw by agreement', 'Agreement');
                 }}
-                className="px-2 py-1 rounded bg-[#4ADE80] text-[#0F1419] font-semibold cursor-pointer"
+                className="px-2 py-1 rounded-[4px] bg-[#C89B54] text-[#121110] font-semibold cursor-pointer"
               >
                 Accept
               </button>
@@ -915,7 +915,7 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                   transportRef.current?.send({ type: 'draw_decline' });
                   setIncomingDrawOffer(false);
                 }}
-                className="px-2 py-1 rounded bg-[#0F1419] text-[#94A3B8] border border-[#26323F] cursor-pointer"
+                className="px-2 py-1 rounded-[4px] bg-[#121110] text-[#A39A8E] border border-[#2B2723] cursor-pointer"
               >
                 Decline
               </button>
@@ -924,15 +924,15 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
         )}
 
         {incomingRematch && (
-          <div className="px-3 py-2 bg-[#1F2933] border-b border-[#26323F] flex items-center justify-between text-xs">
-            <span className="text-[#F1F5F9]">{opponentName} wants a rematch</span>
+          <div className="px-3 py-2 bg-[#24201C] border-b border-[#2B2723] flex items-center justify-between text-xs">
+            <span className="text-[#EFEAE0]">{opponentName} wants a rematch</span>
             <button
               type="button"
               onClick={() => {
                 transportRef.current?.send({ type: 'rematch_accept' });
                 resetBoardState(selectedTc, myColor === 'w' ? 'b' : 'w', true);
               }}
-              className="px-2.5 py-1 rounded bg-[#4ADE80] text-[#0F1419] font-semibold cursor-pointer"
+              className="px-2.5 py-1 rounded-[4px] bg-[#C89B54] text-[#121110] font-semibold cursor-pointer"
             >
               Accept Rematch
             </button>
@@ -940,19 +940,19 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
         )}
 
         {/* Move List */}
-        <div className="p-3 flex-1 min-h-[160px] max-h-[240px] overflow-y-auto border-b border-[#26323F]">
-          <div className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-wider mb-1.5">
+        <div className="p-3 flex-1 min-h-[160px] max-h-[240px] overflow-y-auto border-b border-[#2B2723]">
+          <div className="text-[11px] font-medium text-[#A39A8E] uppercase tracking-wider mb-1.5">
             Moves
           </div>
           {history.length === 0 ? (
-            <div className="text-xs text-[#64748B]">No moves played yet.</div>
+            <div className="text-xs text-[#756D63]">No moves played yet.</div>
           ) : (
             <div className="grid grid-cols-[32px_1fr_1fr] gap-y-1 text-xs font-mono-tabular">
               {Array.from({ length: Math.ceil(history.length / 2) }).map((_, i) => (
                 <React.Fragment key={i}>
-                  <span className="text-[#64748B]">{i + 1}.</span>
-                  <span className="text-[#F1F5F9]">{history[i * 2]?.san ?? ''}</span>
-                  <span className="text-[#CBD5E1]">{history[i * 2 + 1]?.san ?? ''}</span>
+                  <span className="text-[#756D63]">{i + 1}.</span>
+                  <span className="text-[#EFEAE0]">{history[i * 2]?.san ?? ''}</span>
+                  <span className="text-[#A39A8E]">{history[i * 2 + 1]?.san ?? ''}</span>
                 </React.Fragment>
               ))}
             </div>
@@ -961,16 +961,16 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
 
         {/* Preset Quick Messages (Online 1v1) */}
         {subMode === 'online' && connStatus === 'connected' && (
-          <div className="p-3 border-b border-[#26323F] space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] text-[#94A3B8] uppercase tracking-wider">
-              <MessageSquare className="w-3 h-3" />
+          <div className="p-3 border-b border-[#2B2723] space-y-2">
+            <div className="flex items-center gap-1.5 text-[11px] text-[#A39A8E] uppercase tracking-wider">
+              <MessageSquare className="w-3 h-3 text-[#C89B54]" />
               Quick Chat
             </div>
             {chatLog.length > 0 && (
               <div className="max-h-20 overflow-y-auto space-y-1 text-xs">
                 {chatLog.map((c, idx) => (
-                  <div key={idx} className="text-[#CBD5E1]">
-                    <span className="text-[#94A3B8] font-medium">{c.sender}: </span>
+                  <div key={idx} className="text-[#EFEAE0]/90">
+                    <span className="text-[#A39A8E] font-medium">{c.sender}: </span>
                     {c.text}
                   </div>
                 ))}
@@ -992,7 +992,7 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                       { sender: store.profile.displayName, text },
                     ]);
                   }}
-                  className="px-2 py-1 rounded text-[11px] bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#CBD5E1] cursor-pointer"
+                  className="px-2 py-1 rounded-[4px] text-[11px] bg-[#121110] hover:bg-[#24201C] border border-[#2B2723] text-[#EFEAE0]/85 cursor-pointer"
                 >
                   {text}
                 </button>
@@ -1006,7 +1006,7 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
           <button
             type="button"
             onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
-            className="py-2 rounded text-xs font-medium bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#F1F5F9] flex items-center justify-center gap-1.5 cursor-pointer"
+            className="py-2 rounded-[4px] text-xs font-medium bg-[#121110] hover:bg-[#24201C] border border-[#2B2723] text-[#EFEAE0] flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <FlipVertical className="w-3.5 h-3.5" />
             Flip
@@ -1022,7 +1022,7 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
                 finalizeMatch('draw', 'Draw by agreement', 'Agreement');
               }
             }}
-            className="py-2 rounded text-xs font-medium bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#F1F5F9] flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            className="py-2 rounded-[4px] text-xs font-medium bg-[#121110] hover:bg-[#24201C] border border-[#2B2723] text-[#EFEAE0] flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
           >
             <Handshake className="w-3.5 h-3.5" />
             {sentDrawOffer ? 'Offered' : 'Draw'}
@@ -1031,10 +1031,10 @@ export const Match1v1View: React.FC<Match1v1ViewProps> = ({
             type="button"
             disabled={Boolean(gameOver)}
             onClick={handleResignClick}
-            className={`py-2 rounded text-xs font-medium border flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer ${
+            className={`py-2 rounded-[4px] text-xs font-medium border flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer ${
               confirmResign
-                ? 'bg-[#E53935] text-white border-[#E53935]'
-                : 'bg-[#0F1419] hover:bg-[#1F2933] border-[#26323F] text-[#FCA5A5]'
+                ? 'bg-[#B54B3C] text-[#EFEAE0] border-[#B54B3C]'
+                : 'bg-[#121110] hover:bg-[#24201C] border-[#2B2723] text-[#E08A7E]'
             }`}
           >
             <Flag className="w-3.5 h-3.5" />

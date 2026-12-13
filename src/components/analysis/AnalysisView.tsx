@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Chess } from 'chess.js';
-import { Copy, Check, FlipVertical, Lock, RotateCcw, Upload } from 'lucide-react';
+import { ArrowLeft, Copy, Check, FlipVertical, Lock, RotateCcw, Upload } from 'lucide-react';
 import { BoardArrow, PieceColor, PieceType } from '../../types/chess';
 import { useChessStore } from '../../storage/store';
 import { useEntitlements } from '../../billing/useEntitlements';
@@ -9,7 +9,11 @@ import { EvalBar } from '../board/EvalBar';
 import { EngineLine, getCoachEngine } from '../../engine/StockfishClient';
 import { soundEngine } from '../../audio/sound';
 
-export const AnalysisView: React.FC = () => {
+interface AnalysisViewProps {
+  onBack?: () => void;
+}
+
+export const AnalysisView: React.FC<AnalysisViewProps> = ({ onBack }) => {
   const { store } = useChessStore();
   const { isPro, openUpgradeModal } = useEntitlements();
 
@@ -42,22 +46,36 @@ export const AnalysisView: React.FC = () => {
 
   if (!isPro) {
     return (
-      <div className="max-w-lg mx-auto my-12 p-6 rounded-md bg-[#182028] border border-[#26323F] space-y-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
-          <Lock className="w-4 h-4 text-[#F59E0B]" />
-          Analysis Sandbox (Pro)
+      <div className="max-w-lg mx-auto my-12 px-4">
+        <div className="p-6 rounded-[6px] bg-[#1A1816] border border-[#2B2723] space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-serif-editorial text-base font-semibold text-[#EFEAE0]">
+              <Lock className="w-4 h-4 text-[#C89B54]" />
+              Analysis Sandbox (Tactician+)
+            </div>
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[#161412] hover:bg-[#24201C] border border-[#2B2723] text-xs text-[#A39A8E] hover:text-[#EFEAE0] cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back
+              </button>
+            )}
+          </div>
+          <p className="text-xs text-[#A39A8E] leading-relaxed">
+            Import any FEN or PGN, explore MultiPV engine variations side-by-side, and export
+            annotated PGNs. Unlock with Tactician or try it via Membership Tier in Settings.
+          </p>
+          <button
+            type="button"
+            onClick={() => openUpgradeModal('analysis_sandbox')}
+            className="px-4 py-2 rounded-[4px] text-xs font-semibold bg-[#C89B54] hover:bg-[#D4A963] text-[#121110] cursor-pointer"
+          >
+            View Membership Plans
+          </button>
         </div>
-        <p className="text-xs text-[#94A3B8] leading-relaxed">
-          Import any FEN or PGN, explore MultiPV engine variations side-by-side, and export
-          annotated PGNs. Unlock with Pro Coach or toggle Demo Pro in Settings.
-        </p>
-        <button
-          type="button"
-          onClick={() => openUpgradeModal('analysis_sandbox')}
-          className="px-4 py-2 rounded text-xs font-semibold bg-[#4ADE80] hover:bg-[#3FCF74] text-[#0F1419] cursor-pointer"
-        >
-          View Pro Plan
-        </button>
       </div>
     );
   }

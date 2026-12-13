@@ -125,7 +125,7 @@ export const PuzzleTrailMap: React.FC<PuzzleTrailMapProps> = ({
                         type="button"
                         onClick={() => (isLocked ? (zoneLocked ? onLockedClick() : undefined) : onSelectNode(globalIdx))}
                         disabled={isLocked && !zoneLocked}
-                        className={`group flex items-center gap-3 px-3 py-2 rounded-[6px] border transition-colors text-left w-[220px] ${
+                        className={`group flex items-center gap-3 px-3 py-2 rounded-[6px] border transition-colors text-left w-[248px] max-w-full ${
                           isCurrent
                             ? 'bg-[#24201C] border-[#C89B54] text-[#EFEAE0] cursor-pointer'
                             : isDone
@@ -151,7 +151,7 @@ export const PuzzleTrailMap: React.FC<PuzzleTrailMapProps> = ({
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold truncate">
+                          <div className="text-xs font-semibold leading-snug line-clamp-2">
                             {puzzle.title}
                           </div>
                           <div className="flex items-center justify-between gap-1 mt-0.5">

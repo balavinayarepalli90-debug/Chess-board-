@@ -403,7 +403,7 @@ const WorkspaceApp: React.FC = () => {
             </div>
           ) : activeTab === 'analysis' ? (
             <div className="mobile-bottom-safe">
-              <AnalysisView />
+              <AnalysisView onBack={() => setActiveTab('more')} />
             </div>
           ) : activeTab === 'progress' ? (
             <ProgressView onReviewGame={openGameReview} />

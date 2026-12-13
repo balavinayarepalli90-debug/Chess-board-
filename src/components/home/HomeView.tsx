@@ -4,6 +4,7 @@ import { AppTab, StoredGame } from '../../types/chess';
 import { useChessStore } from '../../storage/store';
 import { getNextTitleProgress } from '../../rating/elo';
 import { BOT_PROFILES } from '../../config/bots';
+import { STARTER_PUZZLES } from '../../puzzles/starterPacks';
 import { BotAvatar } from '../bots/BotAvatar';
 
 interface HomeViewProps {
@@ -20,8 +21,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const { store } = useChessStore();
   const elo = store.profile.estimatedElo;
   const titleProg = getNextTitleProgress(elo);
-  const completedNodes = Object.values(store.roadwayProgress).filter((n) => n.completed).length;
-  const totalNodes = 20;
+  const trailPuzzles = STARTER_PUZZLES.slice(0, 16);
+  const completedNodes = trailPuzzles.filter((p) => store.roadwayProgress[p.id]?.completed).length;
+  const totalNodes = trailPuzzles.length;
   const nextBot =
     BOT_PROFILES.find((b) => (store.botProgress[b.id]?.wins ?? 0) === 0) ?? BOT_PROFILES[1];
 

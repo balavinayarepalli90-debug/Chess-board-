@@ -176,6 +176,90 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
     }
   }, [history.length, viewPly]);
 
+  const hasHydratedSessionRef = useRef(false);
+
+  // Restore active bot game when returning from another tab
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('knightfall_active_bot_game');
+      if (raw) {
+        const saved = JSON.parse(raw) as {
+          botId: string;
+          playerColor: PieceColor;
+          orientation: PieceColor;
+          pgn: string;
+          evalCp: number;
+          evalMate: number | null;
+          botLine: string;
+          botMood: BotMood;
+          annotations?: MoveAnnotation[];
+        };
+        if (saved.pgn) {
+          const restored = new Chess();
+          restored.loadPgn(saved.pgn);
+          const bot = BOT_PROFILES.find((b) => b.id === saved.botId) ?? BOT_PROFILES[1];
+          chessRef.current = restored;
+          setSelectedBot(bot);
+          setPlayerColor(saved.playerColor ?? 'w');
+          setOrientation(saved.orientation ?? saved.playerColor ?? 'w');
+          setFen(restored.fen());
+          const hist = restored.history({ verbose: true });
+          setHistory(hist);
+          const last = hist[hist.length - 1];
+          setLastMove(last ? { from: last.from, to: last.to } : null);
+          if (typeof saved.evalCp === 'number') setEvalCp(saved.evalCp);
+          setEvalMate(saved.evalMate ?? null);
+          if (saved.botLine) setBotLine(saved.botLine);
+          if (saved.botMood) setBotMood(saved.botMood);
+          if (Array.isArray(saved.annotations)) setAnnotations(saved.annotations);
+        }
+      }
+    } catch {
+      // ignore invalid saved snapshot
+    } finally {
+      hasHydratedSessionRef.current = true;
+    }
+  }, []);
+
+  // Save active bot game snapshot on every move; clear when game ends or resets
+  useEffect(() => {
+    if (!hasHydratedSessionRef.current) return;
+    try {
+      if (gameOver || history.length === 0) {
+        sessionStorage.removeItem('knightfall_active_bot_game');
+        return;
+      }
+      sessionStorage.setItem(
+        'knightfall_active_bot_game',
+        JSON.stringify({
+          botId: selectedBot.id,
+          playerColor,
+          orientation,
+          pgn: chessRef.current.pgn(),
+          evalCp,
+          evalMate,
+          botLine,
+          botMood,
+          annotations,
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [
+    fen,
+    history.length,
+    gameOver,
+    selectedBot.id,
+    playerColor,
+    orientation,
+    evalCp,
+    evalMate,
+    botLine,
+    botMood,
+    annotations,
+  ]);
+
   const finishGame = useCallback(
     (result: 'win' | 'loss' | 'draw', headline: string, termination: string) => {
       soundEngine.play('gameover');
@@ -814,13 +898,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
 
         {/* Dynamic Square Board Stack — fits inside viewport with ZERO vertical scroll */}
         <div
-          className="flex flex-col items-stretch justify-center gap-1.5 shrink-0"
-          style={{
-            width: showEvalBar
-              ? 'min(100%, calc(min(100vw - 20px, 100dvh - 150px)))'
-              : 'min(100%, calc(100dvh - 150px))',
-            maxWidth: 'min(100%, calc(100dvh - 150px))',
-          }}
+          className="flex flex-col items-stretch justify-center gap-1.5 shrink-0 w-[min(100%,calc(100dvh-280px))] min-[960px]:w-[min(100%,calc(100dvh-172px))]"
         >
           {/* Top Bar */}
           {botIsTop ? botBar : playerBar}
@@ -830,12 +908,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
             {showEvalBar && (
               <EvalBar cp={evalCp} mate={evalMate} orientation={orientation} slim />
             )}
-            <div
-              className="flex-1 min-w-0"
-              style={{
-                maxHeight: 'min(calc(100vw - 32px), calc(100dvh - 255px))',
-              }}
-            >
+            <div className="flex-1 min-w-0">
               <Chessboard
                 fen={displayedFen}
                 orientation={orientation}
@@ -1031,16 +1104,16 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
           </div>
         )}
 
-        {/* Latest Coach Move Note (compact 1-line) */}
+        {/* Latest Coach Move Note (compact 2-line wrap) */}
         {coachMode && latestPlayerAnnotation && !blunderGuardPrompt && !gameOver && (
-          <div className="px-3.5 py-2 border-b border-[#2B2723] bg-[#141210] flex items-center gap-2 text-xs shrink-0">
+          <div className="px-3.5 py-2 border-b border-[#2B2723] bg-[#141210] flex items-start gap-2 text-xs shrink-0">
             <span
-              className="px-1.5 py-0.5 rounded-[3px] font-mono-tabular text-[10px] font-bold text-[#121110] shrink-0"
+              className="px-1.5 py-0.5 rounded-[3px] font-mono-tabular text-[10px] font-bold text-[#121110] shrink-0 mt-0.5"
               style={{ backgroundColor: GRADE_META[latestPlayerAnnotation.grade].color }}
             >
               {latestPlayerAnnotation.san} {GRADE_META[latestPlayerAnnotation.grade].symbol}
             </span>
-            <span className="text-[#A39A8E] truncate" title={latestPlayerAnnotation.explanation}>
+            <span className="text-[#A39A8E] leading-snug line-clamp-2" title={latestPlayerAnnotation.explanation}>
               {latestPlayerAnnotation.explanation}
             </span>
           </div>

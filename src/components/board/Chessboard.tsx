@@ -81,6 +81,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const skipNextClickRef = useRef(false);
+  const wasSelectedOnPointerDownRef = useRef(false);
   const [pendingPromotion, setPendingPromotion] = useState<{
     from: string;
     to: string;
@@ -229,9 +230,13 @@ export const Chessboard: React.FC<ChessboardProps> = ({
 
     if (selectedSquare) {
       if (selectedSquare === sq) {
-        setSelectedSquare(null);
+        if (wasSelectedOnPointerDownRef.current) {
+          setSelectedSquare(null);
+        }
+        wasSelectedOnPointerDownRef.current = false;
         return;
       }
+      wasSelectedOnPointerDownRef.current = false;
       const selectedPiece = chess.get(selectedSquare as Square);
       // If clicking another own piece on own turn, switch selection
       if (
@@ -248,6 +253,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
       return;
     }
 
+    wasSelectedOnPointerDownRef.current = false;
     if (piece && allowedColors.includes(piece.color)) {
       if (piece.color === turn || allowPremove) {
         setSelectedSquare(sq);
@@ -273,6 +279,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
     const boardRect = boardRef.current?.getBoundingClientRect();
     const sqSize = boardRect ? boardRect.width / 8 : 64;
 
+    wasSelectedOnPointerDownRef.current = selectedSquare === sq;
     setSelectedSquare(sq);
     setActiveDrag({
       from: sq,

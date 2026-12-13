@@ -122,14 +122,14 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onReviewGame }) => {
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <div className="grid grid-cols-4 sm:grid-cols-6 min-[960px]:grid-cols-12 gap-1.5">
           {CHESS_TITLES.map((t) => {
             const reached = store.profile.estimatedElo >= t.minElo;
             const current = t.code === titleProg.current.code;
             return (
               <div
                 key={t.code}
-                className={`px-2.5 py-1.5 rounded-[4px] border shrink-0 text-xs ${
+                className={`px-2 py-1.5 rounded-[4px] border text-xs text-center ${
                   current
                     ? 'bg-[#24201C] border-[#C89B54] text-[#EFEAE0]'
                     : reached
@@ -208,7 +208,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onReviewGame }) => {
             <Trophy className="w-4 h-4 text-[#C89B54]" />
             Elo bot ladder
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {BOT_PROFILES.map((bot) => {
               const p = store.botProgress[bot.id];
               const won = (p?.wins ?? 0) > 0;
@@ -223,7 +223,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({ onReviewGame }) => {
                 >
                   <BotAvatar botId={bot.id} mood={won ? 'surprised' : 'neutral'} size={32} />
                   <div className="min-w-0">
-                    <div className="font-semibold text-[#EFEAE0] truncate">{bot.name}</div>
+                    <div className="font-semibold text-[#EFEAE0] leading-tight">{bot.name}</div>
                     <div className="font-mono-tabular text-[11px] text-[#C89B54]">
                       {bot.elo === 2000 ? '2000+' : bot.elo}
                     </div>
