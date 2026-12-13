@@ -28,7 +28,8 @@ interface ChessboardProps {
   allowPremove?: boolean;
   premove?: PremoveSpec | null;
   onPremoveChange?: (premove: PremoveSpec | null) => void;
-  onMove: (from: string, to: string, promotion?: PieceType) => boolean | void;
+  onMove: (from: string, to: string, promotion?: PieceType) => boolean | void | Promise<boolean | void>;
+  flushLeft?: boolean;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -40,6 +41,17 @@ function squareToCoords(square: string, orientation: PieceColor): { x: number; y
   const col = orientation === 'w' ? fileIdx : 7 - fileIdx;
   const row = orientation === 'w' ? rankIdx : 7 - rankIdx;
   return { x: col * 12.5 + 6.25, y: row * 12.5 + 6.25 };
+}
+
+interface ActiveDrag {
+  from: string;
+  piece: { color: PieceColor; type: PieceType };
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  hasMoved: boolean;
+  pieceSize: number;
 }
 
 export const Chessboard: React.FC<ChessboardProps> = ({
@@ -59,18 +71,16 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   premove = null,
   onPremoveChange,
   onMove,
+  flushLeft = false,
 }) => {
-  const theme = BOARD_THEMES[themeId] ?? BOARD_THEMES.emerald;
+  // Default to warm linen & roasted walnut when emerald is legacy default
+  const resolvedThemeId: BoardThemeId = themeId === 'emerald' ? 'wood' : themeId;
+  const theme = BOARD_THEMES[resolvedThemeId] ?? BOARD_THEMES.wood;
   const boardRef = useRef<HTMLDivElement>(null);
 
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
-  const [draggingFrom, setDraggingFrom] = useState<string | null>(null);
-  const [touchDrag, setTouchDrag] = useState<{
-    from: string;
-    piece: { color: PieceColor; type: PieceType };
-    x: number;
-    y: number;
-  } | null>(null);
+  const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
+  const skipNextClickRef = useRef(false);
   const [pendingPromotion, setPendingPromotion] = useState<{
     from: string;
     to: string;
@@ -96,8 +106,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   // Clear selection when FEN changes
   useEffect(() => {
     setSelectedSquare(null);
-    setDraggingFrom(null);
-    setTouchDrag(null);
+    setActiveDrag(null);
     setPendingPromotion(null);
   }, [fen]);
 
@@ -107,7 +116,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
       if (e.key === 'Escape') {
         setSelectedSquare(null);
         setPendingPromotion(null);
-        setTouchDrag(null);
+        setActiveDrag(null);
       }
     };
     window.addEventListener('keydown', onEsc);
@@ -203,6 +212,10 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   );
 
   const handleSquareClick = (sq: string) => {
+    if (skipNextClickRef.current) {
+      skipNextClickRef.current = false;
+      return;
+    }
     clearUserDrawings();
     if (!interactive) return;
     soundEngine.unlock();
@@ -221,11 +234,16 @@ export const Chessboard: React.FC<ChessboardProps> = ({
       }
       const selectedPiece = chess.get(selectedSquare as Square);
       // If clicking another own piece on own turn, switch selection
-      if (piece && selectedPiece && piece.color === selectedPiece.color && piece.color === turn && allowedColors.includes(turn)) {
+      if (
+        piece &&
+        selectedPiece &&
+        piece.color === selectedPiece.color &&
+        piece.color === turn &&
+        allowedColors.includes(turn)
+      ) {
         setSelectedSquare(sq);
         return;
       }
-      // Attempt move or premove
       attemptMove(selectedSquare, sq);
       return;
     }
@@ -237,41 +255,79 @@ export const Chessboard: React.FC<ChessboardProps> = ({
     }
   };
 
-  const handleDragStart = (e: React.DragEvent, sq: string) => {
-    clearUserDrawings();
-    if (!interactive) {
-      e.preventDefault();
-      return;
-    }
+  // Unified pointer drag-and-drop (works seamlessly for mouse & touch, centers piece under cursor)
+  const handlePointerDown = (e: React.PointerEvent, sq: string) => {
+    if (e.button === 2) return; // handled by right-click annotations
+    if (!interactive) return;
     soundEngine.unlock();
     const piece = chess.get(sq as Square);
-    if (!piece || !allowedColors.includes(piece.color)) {
-      e.preventDefault();
+    if (!piece || !allowedColors.includes(piece.color)) return;
+    if (piece.color !== turn && !allowPremove) return;
+
+    // If a different piece was already selected and user clicks a capturable target, let click handler run
+    if (selectedSquare && selectedSquare !== sq && legalTargets.has(sq)) {
       return;
     }
-    if (piece.color !== turn && !allowPremove) {
-      e.preventDefault();
-      return;
-    }
-    e.dataTransfer.setData('text/plain', sq);
-    e.dataTransfer.effectAllowed = 'move';
-    setDraggingFrom(sq);
+
+    clearUserDrawings();
+    const boardRect = boardRef.current?.getBoundingClientRect();
+    const sqSize = boardRect ? boardRect.width / 8 : 64;
+
     setSelectedSquare(sq);
+    setActiveDrag({
+      from: sq,
+      piece: { color: piece.color, type: piece.type },
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      hasMoved: false,
+      pieceSize: sqSize * 0.92,
+    });
   };
 
-  const handleDrop = (e: React.DragEvent, targetSq: string) => {
-    e.preventDefault();
-    const fromSq = e.dataTransfer.getData('text/plain') || draggingFrom;
-    setDraggingFrom(null);
-    if (fromSq && fromSq !== targetSq) {
-      attemptMove(fromSq, targetSq);
-    }
-  };
+  useEffect(() => {
+    if (!activeDrag) return;
+
+    const onMoveEvt = (e: PointerEvent) => {
+      setActiveDrag((prev) => {
+        if (!prev) return null;
+        const dist = Math.hypot(e.clientX - prev.startX, e.clientY - prev.startY);
+        return {
+          ...prev,
+          x: e.clientX,
+          y: e.clientY,
+          hasMoved: prev.hasMoved || dist > 5,
+        };
+      });
+    };
+
+    const onUpEvt = (e: PointerEvent) => {
+      const current = activeDrag;
+      setActiveDrag(null);
+      if (current.hasMoved) {
+        skipNextClickRef.current = true;
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const sqEl = el?.closest('[data-square]') as HTMLElement | null;
+        const targetSq = sqEl?.dataset.square;
+        if (targetSq && targetSq !== current.from) {
+          attemptMove(current.from, targetSq);
+        }
+      }
+    };
+
+    window.addEventListener('pointermove', onMoveEvt);
+    window.addEventListener('pointerup', onUpEvt);
+    window.addEventListener('pointercancel', () => setActiveDrag(null));
+    return () => {
+      window.removeEventListener('pointermove', onMoveEvt);
+      window.removeEventListener('pointerup', onUpEvt);
+    };
+  }, [activeDrag, attemptMove]);
 
   const handleRightMouseDown = (e: React.MouseEvent, sq: string) => {
     if (e.button !== 2) return;
     e.preventDefault();
-    // Right-click cancels any queued premove
     if (premove && onPremoveChange) {
       onPremoveChange(null);
     }
@@ -293,49 +349,14 @@ export const Chessboard: React.FC<ChessboardProps> = ({
       setUserArrows((prev) => {
         const exists = prev.some((a) => a.from === startSq && a.to === sq);
         if (exists) return prev.filter((a) => !(a.from === startSq && a.to === sq));
-        return [...prev, { from: startSq, to: sq, color: 'rgba(245, 158, 11, 0.85)' }];
+        return [...prev, { from: startSq, to: sq, color: 'rgba(200, 155, 84, 0.85)' }];
       });
-    }
-  };
-
-  const handleTouchPointerDown = (e: React.PointerEvent, sq: string) => {
-    if (e.pointerType !== 'touch' || !interactive) return;
-    soundEngine.unlock();
-    const piece = chess.get(sq as Square);
-    if (!piece || !allowedColors.includes(piece.color)) return;
-    if (piece.color !== turn && !allowPremove) return;
-
-    clearUserDrawings();
-    setSelectedSquare(sq);
-    setTouchDrag({
-      from: sq,
-      piece: { color: piece.color, type: piece.type },
-      x: e.clientX,
-      y: e.clientY,
-    });
-  };
-
-  const handleTouchPointerMove = (e: React.PointerEvent) => {
-    if (!touchDrag || e.pointerType !== 'touch') return;
-    setTouchDrag((prev) => (prev ? { ...prev, x: e.clientX, y: e.clientY } : null));
-  };
-
-  const handleTouchPointerUp = (e: React.PointerEvent) => {
-    if (!touchDrag || e.pointerType !== 'touch') return;
-    const fromSq = touchDrag.from;
-    setTouchDrag(null);
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const sqEl = el?.closest('[data-square]') as HTMLElement | null;
-    const targetSq = sqEl?.dataset.square;
-    if (targetSq && targetSq !== fromSq) {
-      attemptMove(fromSq, targetSq);
     }
   };
 
   const rows = orientation === 'w' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0];
   const cols = orientation === 'w' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0];
   const boardMatrix = chess.board();
-
   const allArrows = [...arrows, ...userArrows];
 
   return (
@@ -344,11 +365,13 @@ export const Chessboard: React.FC<ChessboardProps> = ({
       role="grid"
       aria-label="Interactive chessboard"
       onContextMenu={(e) => e.preventDefault()}
-      onPointerMove={handleTouchPointerMove}
-      onPointerUp={handleTouchPointerUp}
-      onPointerCancel={() => setTouchDrag(null)}
-      style={{ touchAction: 'none' }}
-      className="relative w-full aspect-square select-none touch-none rounded-md overflow-hidden border border-[#26323F]"
+      style={{
+        touchAction: 'none',
+        cursor: activeDrag?.hasMoved ? 'grabbing' : undefined,
+      }}
+      className={`relative w-full aspect-square select-none touch-none overflow-hidden border border-[#2B2723] ${
+        flushLeft ? 'rounded-r-[4px]' : 'rounded-[4px]'
+      }`}
     >
       <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
         {rows.map((r, visualRow) =>
@@ -366,11 +389,16 @@ export const Chessboard: React.FC<ChessboardProps> = ({
             const isHint = hintSquare === sq;
             const isUserHighlighted = userHighlights.includes(sq);
             const isPremoveSq = premove && (premove.from === sq || premove.to === sq);
+            const isDraggingThis = activeDrag?.hasMoved && activeDrag.from === sq;
 
-            let bg = isLight ? theme.light : theme.dark;
-            if (isLastMove) bg = isLight ? theme.lastMoveLight : theme.lastMoveDark;
-
+            const bg = isLight ? theme.light : theme.dark;
             const badge = moveBadge && moveBadge.square === sq ? GRADE_META[moveBadge.grade] : null;
+            const canGrabPiece = Boolean(
+              piece &&
+                interactive &&
+                allowedColors.includes(piece.color) &&
+                (piece.color === turn || allowPremove)
+            );
 
             return (
               <div
@@ -384,90 +412,110 @@ export const Chessboard: React.FC<ChessboardProps> = ({
                 data-square={sq}
                 style={{ backgroundColor: bg }}
                 onClick={() => handleSquareClick(sq)}
-                onPointerDown={(e) => handleTouchPointerDown(e, sq)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => handleDrop(e, sq)}
+                onPointerDown={(e) => handlePointerDown(e, sq)}
                 onMouseDown={(e) => handleRightMouseDown(e, sq)}
                 onMouseUp={(e) => handleRightMouseUp(e, sq)}
-                className={`relative flex items-center justify-center cursor-pointer ${
-                  isDanger ? 'danger-ring' : ''
-                }`}
+                className={`relative flex items-center justify-center ${
+                  activeDrag?.hasMoved
+                    ? 'cursor-grabbing'
+                    : canGrabPiece
+                    ? 'cursor-grab'
+                    : 'cursor-pointer'
+                } ${isDanger ? 'danger-ring' : ''}`}
               >
-                {/* Selected square tint */}
+                {/* Last move warm brass tint */}
+                {isLastMove && (
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{ backgroundColor: 'rgba(200, 155, 84, 0.34)' }}
+                  />
+                )}
+
+                {/* Selected square slightly stronger brass tint */}
                 {isSelected && (
-                  <div className="absolute inset-0 bg-[#4ADE80]/35 pointer-events-none" />
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{ backgroundColor: 'rgba(200, 155, 84, 0.50)' }}
+                  />
                 )}
 
                 {/* Hint piece square highlight */}
                 {isHint && (
-                  <div className="absolute inset-0 bg-[#38BDF8]/35 ring-2 ring-inset ring-[#38BDF8] pointer-events-none" />
+                  <div className="absolute inset-0 bg-[#C89B54]/35 ring-2 ring-inset ring-[#C89B54] pointer-events-none" />
                 )}
 
                 {/* Premove highlight */}
                 {isPremoveSq && (
-                  <div className="absolute inset-0 bg-[#38BDF8]/30 pointer-events-none" />
+                  <div className="absolute inset-0 bg-[#B54B3C]/28 pointer-events-none" />
                 )}
 
-                {/* User right-click square highlight */}
+                {/* User right-click square highlight (muted terracotta) */}
                 {isUserHighlighted && (
-                  <div className="absolute inset-0 bg-[#F59E0B]/45 pointer-events-none" />
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{ backgroundColor: 'rgba(181, 75, 60, 0.44)' }}
+                  />
                 )}
 
-                {/* Enemy hanging piece subtle glint (Danger Radar Pro aid) */}
+                {/* Enemy hanging piece subtle glint */}
                 {isHangingEnemy && (
-                  <div className="absolute inset-0 ring-2 ring-inset ring-[#4ADE80]/80 pointer-events-none" />
+                  <div className="absolute inset-0 ring-2 ring-inset ring-[#6F9E72]/80 pointer-events-none" />
                 )}
 
-                {/* King in check */}
+                {/* King in check: soft radial crimson vignette */}
                 {isCheckSq && (
                   <div
                     className="absolute inset-0 pointer-events-none"
                     style={{
                       background:
-                        'radial-gradient(circle, rgba(229,57,53,0.75) 0%, rgba(229,57,53,0.25) 68%, transparent 100%)',
+                        'radial-gradient(circle, rgba(181, 75, 60, 0.65) 0%, rgba(181, 75, 60, 0.25) 66%, transparent 100%)',
                     }}
                   />
                 )}
 
-                {/* Rank coordinate on left column */}
+                {/* Rank coordinate (1-8) inside top-left of a-file / left column */}
                 {visualCol === 0 && (
                   <span
-                    className="absolute top-0.5 left-1 text-[10px] font-mono-tabular font-semibold leading-none pointer-events-none"
+                    className="absolute top-[2px] left-[3px] text-[10px] font-mono-tabular font-semibold leading-none pointer-events-none select-none z-10"
                     style={{ color: isLight ? theme.coordLight : theme.coordDark }}
                   >
                     {RANKS[r]}
                   </span>
                 )}
 
-                {/* File coordinate on bottom row */}
+                {/* File coordinate (a-h) inside bottom-right of 1-rank / bottom row */}
                 {visualRow === 7 && (
                   <span
-                    className="absolute bottom-0.5 right-1 text-[10px] font-mono-tabular font-semibold leading-none pointer-events-none"
+                    className="absolute bottom-[2px] right-[3px] text-[10px] font-mono-tabular font-semibold leading-none pointer-events-none select-none z-10"
                     style={{ color: isLight ? theme.coordLight : theme.coordDark }}
                   >
                     {FILES[c]}
                   </span>
                 )}
 
-                {/* Legal move dot / capture ring */}
+                {/* Legal move dot (26% matte) / capture ring (4px hollow ring) */}
                 {isLegal && !isCapture && (
-                  <div className="w-[26%] h-[26%] rounded-full bg-[#0F1419]/30 pointer-events-none z-10 transition-transform duration-100" />
+                  <div
+                    className="w-[26%] h-[26%] rounded-full pointer-events-none z-10"
+                    style={{ backgroundColor: 'rgba(20, 18, 16, 0.24)' }}
+                  />
                 )}
                 {isLegal && isCapture && (
-                  <div className="absolute inset-[7%] rounded-full border-[3.5px] border-[#0F1419]/30 pointer-events-none z-10" />
+                  <div
+                    className="absolute inset-[6%] rounded-full pointer-events-none z-10"
+                    style={{ border: '4px solid rgba(20, 18, 16, 0.28)' }}
+                  />
                 )}
 
-                {/* Piece with smooth slide animation on lastMove.to */}
+                {/* Piece with 150ms no-bounce slide animation on lastMove.to */}
                 {piece && (() => {
                   const isJustMoved = lastMove && lastMove.to === sq && lastMove.from !== sq;
                   let slideStyle: React.CSSProperties | undefined;
                   if (isJustMoved) {
                     const fromCol = FILES.indexOf(lastMove.from[0]);
                     const fromRow = RANKS.indexOf(lastMove.from[1]);
-                    const toCol = c;
-                    const toRow = r;
-                    const dxSquares = orientation === 'w' ? fromCol - toCol : toCol - fromCol;
-                    const dySquares = orientation === 'w' ? fromRow - toRow : toRow - fromRow;
+                    const dxSquares = orientation === 'w' ? fromCol - c : c - fromCol;
+                    const dySquares = orientation === 'w' ? fromRow - r : r - fromRow;
                     slideStyle = {
                       ['--slide-x' as string]: `${dxSquares * 113}%`,
                       ['--slide-y' as string]: `${dySquares * 113}%`,
@@ -475,16 +523,15 @@ export const Chessboard: React.FC<ChessboardProps> = ({
                   }
                   return (
                     <div
-                      key={isJustMoved ? `${lastMove.from}-${lastMove.to}-${piece.type}` : `${sq}-${piece.color}-${piece.type}`}
-                      draggable={interactive && allowedColors.includes(piece.color)}
-                      onDragStart={(e) => handleDragStart(e, sq)}
-                      onDragEnd={() => setDraggingFrom(null)}
+                      key={
+                        isJustMoved
+                          ? `${lastMove.from}-${lastMove.to}-${piece.type}`
+                          : `${sq}-${piece.color}-${piece.type}`
+                      }
                       style={slideStyle}
-                      className={`w-[88%] h-[88%] z-10 piece-crisp ${
+                      className={`w-[88%] h-[88%] z-10 pointer-events-none ${
                         isJustMoved ? 'piece-slide' : ''
-                      } ${
-                        draggingFrom === sq ? 'opacity-35 scale-95' : 'opacity-100 hover:scale-[1.03]'
-                      } transition-transform duration-100`}
+                      } ${isDraggingThis ? 'opacity-25' : 'opacity-100'}`}
                     >
                       <StauntonPiece color={piece.color} type={piece.type} />
                     </div>
@@ -494,7 +541,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
                 {/* Move classification badge */}
                 {badge && (
                   <div
-                    className="absolute -top-1 -right-1 z-20 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white border border-[#0F1419] pointer-events-none"
+                    className="absolute -top-1 -right-1 z-20 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-[#121110] border border-[#121110] pointer-events-none"
                     style={{ backgroundColor: badge.color }}
                     title={badge.label}
                   >
@@ -519,77 +566,83 @@ export const Chessboard: React.FC<ChessboardProps> = ({
             const dx = end.x - start.x;
             const dy = end.y - start.y;
             const len = Math.hypot(dx, dy);
-            if (len < 0.1) return null;
+            if (len < 1) return null;
             const ux = dx / len;
             const uy = dy / len;
-            const headLen = 3.2;
-            const shaftEndX = end.x - ux * headLen;
-            const shaftEndY = end.y - uy * headLen;
-            const perpX = -uy;
-            const perpY = ux;
-            const p1x = end.x;
-            const p1y = end.y;
-            const p2x = shaftEndX + perpX * 2.1;
-            const p2y = shaftEndY + perpY * 2.1;
-            const p3x = shaftEndX - perpX * 2.1;
-            const p3y = shaftEndY - perpY * 2.1;
+            const headLen = 3.8;
+            const headWidth = 2.6;
+            const lineEndX = end.x - ux * headLen;
+            const lineEndY = end.y - uy * headLen;
+            const leftX = lineEndX - uy * headWidth;
+            const leftY = lineEndY + ux * headWidth;
+            const rightX = lineEndX + uy * headWidth;
+            const rightY = lineEndY - ux * headWidth;
 
             return (
-              <g key={`${arrow.from}-${arrow.to}-${idx}`} opacity="0.88">
+              <g key={`${arrow.from}-${arrow.to}-${idx}`} opacity={0.88}>
                 <line
                   x1={start.x}
                   y1={start.y}
-                  x2={shaftEndX}
-                  y2={shaftEndY}
+                  x2={lineEndX}
+                  y2={lineEndY}
                   stroke={arrow.color}
-                  strokeWidth="1.65"
+                  strokeWidth={1.7}
                   strokeLinecap="round"
                 />
-                <polygon points={`${p1x},${p1y} ${p2x},${p2y} ${p3x},${p3y}`} fill={arrow.color} />
+                <polygon
+                  points={`${end.x},${end.y} ${leftX},${leftY} ${rightX},${rightY}`}
+                  fill={arrow.color}
+                />
               </g>
             );
           })}
         </svg>
       )}
 
-      {/* Floating ghost piece during touchscreen drag */}
-      {touchDrag && (
+      {/* Floating dragged piece centered under cursor with subtle drop shadow */}
+      {activeDrag?.hasMoved && (
         <div
-          className="fixed z-50 w-14 h-14 pointer-events-none -translate-x-1/2 -translate-y-1/2"
-          style={{ left: touchDrag.x, top: touchDrag.y }}
+          className="fixed z-50 pointer-events-none piece-dragging-shadow"
+          style={{
+            left: activeDrag.x - activeDrag.pieceSize / 2,
+            top: activeDrag.y - activeDrag.pieceSize / 2,
+            width: activeDrag.pieceSize,
+            height: activeDrag.pieceSize,
+          }}
         >
-          <StauntonPiece color={touchDrag.piece.color} type={touchDrag.piece.type} />
+          <StauntonPiece color={activeDrag.piece.color} type={activeDrag.piece.type} />
         </div>
       )}
 
-      {/* Inline Pawn Promotion Picker right on the promotion square */}
+      {/* Pawn Promotion Picker Modal */}
       {pendingPromotion && (
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Choose promotion piece"
-          className="absolute inset-0 bg-black/45 z-30 flex items-center justify-center"
+          className="absolute inset-0 z-30 bg-[#121110]/75 flex items-center justify-center p-4"
           onClick={() => setPendingPromotion(null)}
         >
           <div
-            className="bg-[#182028] border border-[#26323F] rounded-lg p-2 flex items-center gap-1.5"
+            className="bg-[#1A1816] border border-[#2B2723] rounded-md p-3.5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {(['q', 'r', 'b', 'n'] as PieceType[]).map((pt) => (
-              <button
-                key={pt}
-                type="button"
-                aria-label={`Promote to ${pt === 'q' ? 'Queen' : pt === 'r' ? 'Rook' : pt === 'b' ? 'Bishop' : 'Knight'}`}
-                onClick={() => {
-                  onMove(pendingPromotion.from, pendingPromotion.to, pt);
-                  setPendingPromotion(null);
-                }}
-                className="w-12 h-12 rounded bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] p-1.5 transition-colors cursor-pointer"
-                title={`Promote to ${pt.toUpperCase()}`}
-              >
-                <StauntonPiece color={pendingPromotion.color} type={pt} />
-              </button>
-            ))}
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#A39A8E] mb-2.5 text-center">
+              Promote Pawn
+            </div>
+            <div className="flex items-center gap-2">
+              {(['q', 'r', 'b', 'n'] as PieceType[]).map((pt) => (
+                <button
+                  key={pt}
+                  type="button"
+                  onClick={() => {
+                    onMove(pendingPromotion.from, pendingPromotion.to, pt);
+                    setPendingPromotion(null);
+                  }}
+                  aria-label={`Promote to ${pt}`}
+                  className="w-14 h-14 p-1.5 rounded bg-[#161412] hover:bg-[#24201C] border border-[#2B2723] hover:border-[#C89B54] transition-colors cursor-pointer"
+                >
+                  <StauntonPiece color={pendingPromotion.color} type={pt} />
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}

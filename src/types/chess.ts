@@ -3,6 +3,50 @@ export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 
 export type BoardThemeId = 'emerald' | 'wood' | 'walnut' | 'obsidian';
 
+export type SubscriptionTier = 'free' | 'tactician' | 'master' | 'sovereign';
+
+export type RoadwayBiome = 'courtyard' | 'harbor' | 'citadel' | 'spire';
+
+export interface RoadwayNodeRecord {
+  completed: boolean;
+  stars: 1 | 2 | 3;
+  attempts: number;
+  bestTimeMs?: number;
+}
+
+export interface RatingHistoryPoint {
+  date: string;
+  elo: number;
+  delta: number;
+  gameId?: string;
+  opponent?: string;
+  source: 'initial' | 'bot' | 'online_1v1' | 'multiplayer';
+}
+
+export type MilestoneType =
+  | 'title_promotion'
+  | 'roadway_boss'
+  | 'streak'
+  | 'bot_victory'
+  | 'tier_unlock';
+
+export interface MilestoneRecord {
+  id: string;
+  type: MilestoneType;
+  title: string;
+  description: string;
+  date: string;
+  elo?: number;
+  titleCode?: string;
+}
+
+export interface RedeemedCodeRecord {
+  code: string;
+  tier: Exclude<SubscriptionTier, 'free'>;
+  redeemedAt: string;
+  label?: string;
+}
+
 export type MoveGrade =
   | 'brilliant'
   | 'best'
@@ -33,7 +77,7 @@ export interface BotProfile {
   elo: number;
   tagline: string;
   description: string;
-  tier: 'free' | 'pro';
+  tier: 'free' | 'pro' | SubscriptionTier;
   skillLevel: number;
   depth: number;
   multiPv: number;
@@ -72,6 +116,7 @@ export interface StoredGame {
   id: string;
   date: string;
   mode: 'bot' | 'online_1v1' | 'local_1v1';
+  source?: 'bot' | 'multiplayer' | 'local';
   opponentName: string;
   opponentElo?: number;
   botId?: string;
@@ -86,6 +131,10 @@ export interface StoredGame {
   estimatedGameElo?: number;
   mistakeCategories: Partial<Record<MistakeCategory, number>>;
   moveCount: number;
+  rated?: boolean;
+  eloBefore?: number;
+  eloAfter?: number;
+  eloDelta?: number;
 }
 
 export interface PersonalPuzzle {
@@ -131,6 +180,11 @@ export interface BotProgressEntry {
 
 export interface SubscriptionState {
   plan: 'free' | 'pro';
+  tier: SubscriptionTier;
+  unlockedTiers: SubscriptionTier[];
+  activeThemeTier: SubscriptionTier;
+  redeemedCodes: string[];
+  redeemedHistory?: RedeemedCodeRecord[];
   billingCycle: 'monthly' | 'yearly' | null;
   trialEndsAt: string | null;
   dailyUsage: {
@@ -144,6 +198,7 @@ export interface UserProfile {
   displayName: string;
   friendCode: string;
   estimatedElo: number;
+  ratedGamesPlayed: number;
   boardTheme: BoardThemeId;
   autoQueen: boolean;
   soundEnabled: boolean;
@@ -175,6 +230,9 @@ export interface ChessCoachStore {
   personalPuzzles: PersonalPuzzle[];
   botProgress: Record<string, BotProgressEntry>;
   dailyWarmup: DailyWarmupState;
+  ratingHistory: RatingHistoryPoint[];
+  roadwayProgress: Record<string, RoadwayNodeRecord>;
+  milestones: MilestoneRecord[];
 }
 
 export interface BoardArrow {
@@ -183,4 +241,13 @@ export interface BoardArrow {
   color: string;
 }
 
-export type AppTab = 'bots' | 'match1v1' | 'friends' | 'puzzles' | 'replay' | 'analysis' | 'progress';
+export type AppTab =
+  | 'home'
+  | 'bots'
+  | 'match1v1'
+  | 'friends'
+  | 'puzzles'
+  | 'replay'
+  | 'analysis'
+  | 'progress'
+  | 'more';

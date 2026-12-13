@@ -5,10 +5,15 @@ interface EvalBarProps {
   cp: number; // White's perspective in centipawns
   mate: number | null;
   orientation?: PieceColor;
+  slim?: boolean;
 }
 
-export const EvalBar: React.FC<EvalBarProps> = ({ cp, mate, orientation = 'w' }) => {
-  // Clamp to [-1000, 1000] cp for smooth bar percentage
+export const EvalBar: React.FC<EvalBarProps> = ({
+  cp,
+  mate,
+  orientation = 'w',
+  slim = true,
+}) => {
   let whitePct = 50;
   if (mate !== null) {
     whitePct = mate > 0 ? 100 : 0;
@@ -23,17 +28,37 @@ export const EvalBar: React.FC<EvalBarProps> = ({ cp, mate, orientation = 'w' })
       : `${cp >= 0 ? '+' : ''}${(cp / 100).toFixed(1)}`;
 
   const whiteAdvantage = mate !== null ? mate > 0 : cp >= 0;
-
-  // When flipped to Black's perspective, white bar grows from top
   const isWhiteBottom = orientation === 'w';
+
+  if (slim) {
+    return (
+      <div
+        className="relative w-3 h-full rounded-l-[4px] overflow-hidden border-y border-l border-[#2B2723] bg-[#24201C] select-none shrink-0"
+        title={`Stockfish Evaluation: ${label}`}
+        aria-label={`Evaluation ${label}`}
+      >
+        <div
+          className="w-full bg-[#E4DAC7] transition-all duration-300 ease-out"
+          style={{
+            height: `${whitePct}%`,
+            position: 'absolute',
+            bottom: isWhiteBottom ? 0 : undefined,
+            top: isWhiteBottom ? undefined : 0,
+          }}
+        />
+        {/* Midline 0.0 tick */}
+        <div className="absolute left-0 right-0 top-1/2 h-px bg-[#C89B54]/60 pointer-events-none" />
+      </div>
+    );
+  }
 
   return (
     <div
-      className="relative w-7 h-full min-h-[260px] rounded overflow-hidden border border-[#26323F] bg-[#1E293B] flex flex-col justify-end select-none shrink-0"
+      className="relative w-7 h-full min-h-[260px] rounded overflow-hidden border border-[#2B2723] bg-[#24201C] flex flex-col justify-end select-none shrink-0"
       title={`Evaluation: ${label}`}
     >
       <div
-        className="w-full bg-[#E2E8F0] transition-all duration-300 ease-out"
+        className="w-full bg-[#E4DAC7] transition-all duration-300 ease-out"
         style={{
           height: `${whitePct}%`,
           position: 'absolute',
@@ -47,7 +72,7 @@ export const EvalBar: React.FC<EvalBarProps> = ({ cp, mate, orientation = 'w' })
           position: 'absolute',
           bottom: (whiteAdvantage && isWhiteBottom) || (!whiteAdvantage && !isWhiteBottom) ? 2 : undefined,
           top: (!whiteAdvantage && isWhiteBottom) || (whiteAdvantage && !isWhiteBottom) ? 2 : undefined,
-          color: whiteAdvantage ? '#0F1419' : '#F1F5F9',
+          color: whiteAdvantage ? '#121110' : '#EFEAE0',
         }}
       >
         {label}

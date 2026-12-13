@@ -1,23 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import {
+  Home,
   Bot,
-  Swords,
-  Users,
   Puzzle,
-  Microscope,
   TrendingUp,
+  MoreHorizontal,
   Volume2,
   VolumeX,
   Settings,
-  Crown,
+  Flame,
+  Swords,
   X,
-  Film,
 } from 'lucide-react';
 import { AppTab, PieceColor, StoredGame, TimeControl } from './types/chess';
 import { friendCodeToPeerId, StoreProvider, useChessStore } from './storage/store';
 import { EntitlementsProvider, useEntitlements } from './billing/useEntitlements';
 import { PricingModal } from './billing/PricingModal';
 import { SettingsModal } from './components/settings/SettingsModal';
+import { HomeView } from './components/home/HomeView';
 import { PlayBotsView } from './components/play/PlayBotsView';
 import { Match1v1View } from './components/multiplayer/Match1v1View';
 import { FriendsView } from './components/friends/FriendsView';
@@ -26,7 +26,10 @@ import { GameplayReplayView } from './components/replay/GameplayReplayView';
 import { AnalysisView } from './components/analysis/AnalysisView';
 import { ProgressView } from './components/progress/ProgressView';
 import { ReviewView } from './components/review/ReviewView';
+import { MoreView } from './components/more/MoreView';
+import { KnightfallLogo } from './components/brand/KnightfallLogo';
 import { friendPresence } from './multiplayer/peerTransport';
+import { getTitleForElo } from './rating/elo';
 
 interface IncomingChallenge {
   roomCode: string;
@@ -37,13 +40,13 @@ interface IncomingChallenge {
 
 const WorkspaceApp: React.FC = () => {
   const { store, updateProfile, addFriend } = useChessStore();
-  const { isPro, openUpgradeModal, activateProDemo } = useEntitlements();
+  const { activateProDemo } = useEntitlements();
 
-  const [activeTab, setActiveTab] = useState<AppTab>('bots');
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [reviewingGame, setReviewingGame] = useState<StoredGame | null>(null);
   const [puzzlesInitialSection, setPuzzlesInitialSection] = useState<
-    'starter' | 'mistakes' | 'warmup' | 'openings' | 'endgames'
-  >('starter');
+    'trail' | 'starter' | 'mistakes' | 'warmup' | 'openings' | 'endgames'
+  >('trail');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Room & friend challenge handoffs
@@ -103,81 +106,159 @@ const WorkspaceApp: React.FC = () => {
     };
   }, [store.profile.friendCode]);
 
-  const navItems: Array<{ id: AppTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const primaryNav: Array<{
+    id: AppTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'home', label: 'Home', icon: Home },
     { id: 'bots', label: 'Play Bots', icon: Bot },
-    { id: 'match1v1', label: '1v1 Match', icon: Swords },
-    { id: 'friends', label: 'Friends', icon: Users },
     { id: 'puzzles', label: 'Puzzles', icon: Puzzle },
-    { id: 'replay', label: 'Upload Replay', icon: Film },
-    { id: 'analysis', label: 'Analysis', icon: Microscope },
     { id: 'progress', label: 'Progress', icon: TrendingUp },
+    { id: 'more', label: 'More', icon: MoreHorizontal },
   ];
+
+  const isNavActive = (navId: AppTab) => {
+    if (reviewingGame) return false;
+    if (navId === 'more') {
+      return (
+        activeTab === 'more' ||
+        activeTab === 'match1v1' ||
+        activeTab === 'friends' ||
+        activeTab === 'replay' ||
+        activeTab === 'analysis'
+      );
+    }
+    return activeTab === navId;
+  };
+
+  const titleInfo = getTitleForElo(store.profile.estimatedElo);
 
   const openGameReview = (game: StoredGame) => {
     setReviewingGame(game);
   };
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[#0F1419] text-[#F1F5F9]">
-      <a
-        href="#main-workspace"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-1.5 focus:rounded focus:bg-[#4ADE80] focus:text-[#0F1419] focus:text-xs focus:font-semibold"
-      >
-        Skip to workspace
-      </a>
+  const isGameRoom = !reviewingGame && (activeTab === 'bots' || activeTab === 'match1v1');
 
-      {/* Top Navigation Bar */}
-      <header className="h-13 shrink-0 bg-[#182028] border-b border-[#26323F] px-3 sm:px-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+  return (
+    <div className="min-h-dvh bg-[#121110] text-[#EFEAE0] flex flex-col min-[960px]:flex-row">
+      {/* Desktop Left Navigation Rail (>= 960px): 220px fixed, #161412, 1px #2B2723 border */}
+      <aside
+        aria-label="Primary navigation"
+        className="hidden min-[960px]:flex flex-col fixed left-0 top-0 bottom-0 w-[220px] bg-[#161412] border-r border-[#2B2723] z-40"
+      >
+        {/* Top: Knightfall mark + wordmark */}
+        <div className="h-16 px-5 flex items-center border-b border-[#2B2723]/70">
           <button
             type="button"
             onClick={() => {
               setReviewingGame(null);
-              setActiveTab('bots');
+              setActiveTab('home');
             }}
-            className="flex items-center gap-2 shrink-0 cursor-pointer"
+            className="cursor-pointer focus-visible:outline-none"
           >
-            <div className="w-6 h-6 rounded bg-[#4ADE80]/15 border border-[#4ADE80]/40 flex items-center justify-center">
-              <Crown className="w-3.5 h-3.5 text-[#4ADE80]" />
-            </div>
-            <span className="text-sm font-semibold tracking-tight text-[#F1F5F9]">
-              Chess Coach
-            </span>
+            <KnightfallLogo />
           </button>
-
-          <nav aria-label="Primary navigation" className="flex items-center gap-1 overflow-x-auto">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = !reviewingGame && activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setReviewingGame(null);
-                    setActiveTab(item.id);
-                  }}
-                  className={`px-2.5 py-1.5 rounded text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[#1F2933] text-[#F1F5F9] border border-[#26323F]'
-                      : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1F2933]/50 border border-transparent'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
         </div>
 
-        {/* Right Utility Controls */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Middle: Primary navigation links with left brass indicator */}
+        <nav className="flex-1 py-4 px-2.5 space-y-1 overflow-y-auto">
+          {primaryNav.map((item) => {
+            const Icon = item.icon;
+            const active = isNavActive(item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setReviewingGame(null);
+                  setActiveTab(item.id);
+                }}
+                aria-current={active ? 'page' : undefined}
+                className={`relative w-full px-3 py-2.5 rounded-[4px] flex items-center gap-3 text-[13px] font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#1A1816] text-[#EFEAE0]'
+                    : 'text-[#A39A8E] hover:text-[#EFEAE0] hover:bg-[#1A1816]/60'
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r bg-[#C89B54]"
+                  />
+                )}
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#C89B54]' : ''}`} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Bottom: Compact Player Profile, Streak, and Sound Toggle */}
+        <div className="p-3.5 border-t border-[#2B2723] bg-[#141210] space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[#EFEAE0] truncate">
+                {store.profile.displayName}
+              </div>
+              <div className="text-[11px] font-mono-tabular text-[#A39A8E] truncate">
+                {titleInfo.name} · <span className="text-[#C89B54]">{store.profile.estimatedElo} Elo</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Open settings"
+              className="p-1.5 rounded-[4px] text-[#A39A8E] hover:text-[#EFEAE0] hover:bg-[#24201C] cursor-pointer shrink-0"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-[#2B2723]/70">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono-tabular text-[#A39A8E]">
+              <Flame className="w-3.5 h-3.5 text-[#C89B54]" />
+              {store.dailyWarmup.streak} {store.dailyWarmup.streak === 1 ? 'day' : 'days'}
+            </span>
+            <button
+              type="button"
+              onClick={() => updateProfile({ soundEnabled: !store.profile.soundEnabled })}
+              aria-label={store.profile.soundEnabled ? 'Mute sound' : 'Unmute sound'}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] text-[11px] text-[#A39A8E] hover:text-[#EFEAE0] hover:bg-[#24201C] cursor-pointer"
+            >
+              {store.profile.soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-[#C89B54]" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5" />
+              )}
+              <span>{store.profile.soundEnabled ? 'Sound' : 'Muted'}</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Compact Top Header (< 960px ONLY) */}
+      <header className="min-[960px]:hidden sticky top-0 z-30 h-12 px-3.5 bg-[#161412]/95 backdrop-blur border-b border-[#2B2723] flex items-center justify-between shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            setReviewingGame(null);
+            setActiveTab('home');
+          }}
+          className="cursor-pointer"
+        >
+          <KnightfallLogo />
+        </button>
+
+        <div className="flex items-center gap-2">
+          <span className="px-2 py-0.5 rounded-[3px] bg-[#1A1816] border border-[#2B2723] text-[11px] font-mono-tabular text-[#C89B54]">
+            {store.profile.estimatedElo} Elo
+          </span>
           <button
             type="button"
             onClick={() => updateProfile({ soundEnabled: !store.profile.soundEnabled })}
-            className="p-1.5 rounded bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
-            title={store.profile.soundEnabled ? 'Mute sounds' : 'Enable sounds'}
+            aria-label={store.profile.soundEnabled ? 'Mute sound' : 'Unmute sound'}
+            className="p-1.5 rounded-[4px] text-[#A39A8E] hover:text-[#EFEAE0] cursor-pointer"
           >
             {store.profile.soundEnabled ? (
               <Volume2 className="w-4 h-4" />
@@ -185,150 +266,200 @@ const WorkspaceApp: React.FC = () => {
               <VolumeX className="w-4 h-4" />
             )}
           </button>
-
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="p-1.5 rounded bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
-            title="Settings"
+            aria-label="Open settings"
+            className="p-1.5 rounded-[4px] text-[#A39A8E] hover:text-[#EFEAE0] cursor-pointer"
           >
             <Settings className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openUpgradeModal()}
-            className={`px-2.5 py-1 rounded text-xs font-semibold border cursor-pointer ${
-              isPro
-                ? 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/40'
-                : 'bg-[#0F1419] text-[#F59E0B] border-[#26323F] hover:border-[#F59E0B]/50'
-            }`}
-          >
-            {isPro ? 'Pro' : 'Pro'}
           </button>
         </div>
       </header>
 
-      {/* Friend Added Confirmation Banner */}
-      {friendAddedBanner && (
-        <div className="bg-[#182028] border-b border-[#4ADE80]/40 px-4 py-2 flex items-center justify-between text-xs text-[#4ADE80]">
-          <span>{friendAddedBanner}</span>
-          <button
-            type="button"
-            onClick={() => setFriendAddedBanner(null)}
-            className="text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Live Incoming Friend Challenge Toast */}
-      {incomingChallenge && (
-        <div className="fixed bottom-4 right-4 z-50 w-80 p-3.5 rounded-md bg-[#182028] border border-[#4ADE80]/50 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#F1F5F9]">Incoming 1v1 Challenge</span>
-            <button
-              type="button"
-              onClick={() => setIncomingChallenge(null)}
-              className="text-[#94A3B8] hover:text-[#F1F5F9] cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+      {/* Main Viewport Area (shifted right by 220px on desktop) */}
+      <div className="flex-1 min-w-0 min-[960px]:pl-[220px] flex flex-col">
+        {/* Live Incoming Friend Challenge Toast */}
+        {incomingChallenge && (
+          <div className="bg-[#1A1816] border-b border-[#C89B54]/50 px-4 py-2.5">
+            <div className="max-w-[1060px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <Swords className="w-4 h-4 text-[#C89B54]" />
+                <span>
+                  <strong className="text-[#EFEAE0]">{incomingChallenge.fromName}</strong>{' '}
+                  <span className="font-mono-tabular text-[#A39A8E]">
+                    ({incomingChallenge.fromCode})
+                  </span>{' '}
+                  challenged you to a{' '}
+                  <strong className="font-mono-tabular text-[#C89B54]">
+                    {incomingChallenge.timeControl.label}
+                  </strong>{' '}
+                  match.
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingJoinRoom(incomingChallenge.roomCode);
+                    setIncomingChallenge(null);
+                    setReviewingGame(null);
+                    setActiveTab('match1v1');
+                  }}
+                  className="px-3 py-1 rounded-[4px] bg-[#C89B54] text-[#121110] font-semibold cursor-pointer"
+                >
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIncomingChallenge(null)}
+                  className="p-1 text-[#A39A8E] hover:text-[#EFEAE0] cursor-pointer"
+                  aria-label="Decline challenge"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
           </div>
-          <p className="text-xs text-[#CBD5E1]">
-            <span className="font-semibold text-[#F1F5F9]">{incomingChallenge.fromName}</span>{' '}
-            challenged you to a {incomingChallenge.timeControl.label} match.
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setPendingJoinRoom(incomingChallenge.roomCode);
-                setIncomingChallenge(null);
-                setReviewingGame(null);
-                setActiveTab('match1v1');
-              }}
-              className="flex-1 py-1.5 rounded text-xs font-semibold bg-[#4ADE80] text-[#0F1419] cursor-pointer"
-            >
-              Accept
-            </button>
-            <button
-              type="button"
-              onClick={() => setIncomingChallenge(null)}
-              className="flex-1 py-1.5 rounded text-xs bg-[#0F1419] border border-[#26323F] text-[#94A3B8] cursor-pointer"
-            >
-              Decline
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Main Workspace */}
-      <main id="main-workspace" className="flex-1 overflow-y-auto">
-        {reviewingGame ? (
-          <ReviewView
-            game={reviewingGame}
-            onBack={() => setReviewingGame(null)}
-            onPracticeMistakes={() => {
-              setReviewingGame(null);
-              setPuzzlesInitialSection('mistakes');
-              setActiveTab('puzzles');
-            }}
-          />
-        ) : activeTab === 'bots' ? (
-          <PlayBotsView onReviewGame={openGameReview} />
-        ) : activeTab === 'match1v1' ? (
-          <Match1v1View
-            initialRoomCode={pendingJoinRoom}
-            initialHostRoom={pendingHostRoom}
-            onClearInitialRoom={() => {
-              setPendingJoinRoom(null);
-              setPendingHostRoom(null);
-            }}
-            onReviewGame={openGameReview}
-          />
-        ) : activeTab === 'friends' ? (
-          <FriendsView
-            onStartFriendChallenge={(cfg) => {
-              setPendingHostRoom(cfg);
-              setActiveTab('match1v1');
-            }}
-            onReviewGame={openGameReview}
-          />
-        ) : activeTab === 'puzzles' ? (
-          <PuzzlesView
-            initialSection={puzzlesInitialSection}
-            onGoPlayBot={() => setActiveTab('bots')}
-          />
-        ) : activeTab === 'replay' ? (
-          <GameplayReplayView
-            onGoToPuzzles={() => {
-              setPuzzlesInitialSection('mistakes');
-              setActiveTab('puzzles');
-            }}
-          />
-        ) : activeTab === 'analysis' ? (
-          <AnalysisView />
-        ) : (
-          <ProgressView onReviewGame={openGameReview} />
         )}
-      </main>
 
+        {/* Info Banner */}
+        {friendAddedBanner && (
+          <div className="bg-[#1A1816] border-b border-[#2B2723] px-4 py-2">
+            <div className="max-w-[1060px] mx-auto flex items-center justify-between text-xs text-[#EFEAE0]">
+              <span>{friendAddedBanner}</span>
+              <button
+                type="button"
+                onClick={() => setFriendAddedBanner(null)}
+                className="text-[#A39A8E] hover:text-[#EFEAE0] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <main
+          className={`flex-1 min-w-0 ${
+            isGameRoom ? 'min-[960px]:h-dvh min-[960px]:overflow-hidden' : ''
+          }`}
+        >
+          {reviewingGame ? (
+            <div className="mobile-bottom-safe">
+              <ReviewView
+                game={reviewingGame}
+                onBack={() => setReviewingGame(null)}
+                onPracticeMistakes={() => {
+                  setReviewingGame(null);
+                  setPuzzlesInitialSection('mistakes');
+                  setActiveTab('puzzles');
+                }}
+              />
+            </div>
+          ) : activeTab === 'home' ? (
+            <HomeView
+              onNavigate={(tab) => setActiveTab(tab)}
+              onStartTrail={() => {
+                setPuzzlesInitialSection('trail');
+                setActiveTab('puzzles');
+              }}
+              onReviewGame={openGameReview}
+            />
+          ) : activeTab === 'bots' ? (
+            <PlayBotsView onReviewGame={openGameReview} />
+          ) : activeTab === 'match1v1' ? (
+            <Match1v1View
+              initialRoomCode={pendingJoinRoom}
+              initialHostRoom={pendingHostRoom}
+              onClearInitialRoom={() => {
+                setPendingJoinRoom(null);
+                setPendingHostRoom(null);
+              }}
+              onReviewGame={openGameReview}
+            />
+          ) : activeTab === 'friends' ? (
+            <div className="mobile-bottom-safe">
+              <FriendsView
+                onStartFriendChallenge={(payload) => {
+                  setPendingHostRoom(payload);
+                  setActiveTab('match1v1');
+                }}
+                onReviewGame={openGameReview}
+              />
+            </div>
+          ) : activeTab === 'puzzles' ? (
+            <PuzzlesView
+              initialSection={puzzlesInitialSection}
+              onGoPlayBot={() => setActiveTab('bots')}
+            />
+          ) : activeTab === 'replay' ? (
+            <div className="mobile-bottom-safe">
+              <GameplayReplayView
+                onGoToPuzzles={() => {
+                  setPuzzlesInitialSection('mistakes');
+                  setActiveTab('puzzles');
+                }}
+              />
+            </div>
+          ) : activeTab === 'analysis' ? (
+            <div className="mobile-bottom-safe">
+              <AnalysisView />
+            </div>
+          ) : activeTab === 'progress' ? (
+            <ProgressView onReviewGame={openGameReview} />
+          ) : (
+            <MoreView
+              onNavigate={(tab) => setActiveTab(tab)}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Fixed Bottom Navigation Bar (< 960px ONLY) */}
+      <nav
+        aria-label="Mobile navigation"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+        className="min-[960px]:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#161412]/95 backdrop-blur border-t border-[#2B2723]"
+      >
+        <div className="grid grid-cols-5 h-16">
+          {primaryNav.map((item) => {
+            const Icon = item.icon;
+            const active = isNavActive(item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setReviewingGame(null);
+                  setActiveTab(item.id);
+                }}
+                aria-current={active ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors cursor-pointer ${
+                  active ? 'text-[#C89B54]' : 'text-[#A39A8E]'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Modals */}
       <PricingModal />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 };
 
-export const App: React.FC = () => {
-  return (
-    <StoreProvider>
-      <EntitlementsProvider>
-        <WorkspaceApp />
-      </EntitlementsProvider>
-    </StoreProvider>
-  );
-};
+export const App: React.FC = () => (
+  <StoreProvider>
+    <EntitlementsProvider>
+      <WorkspaceApp />
+    </EntitlementsProvider>
+  </StoreProvider>
+);
 
 export default App;

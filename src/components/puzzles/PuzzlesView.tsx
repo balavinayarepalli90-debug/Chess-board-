@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Chess } from 'chess.js';
 import {
   CheckCircle2,
@@ -8,8 +8,8 @@ import {
   BookOpen,
   Crown,
   Flame,
-  Puzzle,
   ChevronRight,
+  ArrowLeft,
 } from 'lucide-react';
 import { BoardArrow, PieceColor, PieceType } from '../../types/chess';
 import { PUZZLE_PACKS, STARTER_PUZZLES } from '../../puzzles/starterPacks';
@@ -18,11 +18,12 @@ import { ENDGAME_DRILLS } from '../../puzzles/endgames';
 import { useChessStore } from '../../storage/store';
 import { useEntitlements } from '../../billing/useEntitlements';
 import { Chessboard } from '../board/Chessboard';
+import { PuzzleTrailMap } from './PuzzleTrailMap';
 import { chooseBotMove } from '../../engine/botEngine';
 import { BOT_PROFILES } from '../../config/bots';
 import { soundEngine } from '../../audio/sound';
 
-type PuzzleSection = 'starter' | 'mistakes' | 'warmup' | 'openings' | 'endgames';
+export type PuzzleSection = 'trail' | 'starter' | 'mistakes' | 'warmup' | 'openings' | 'endgames';
 
 interface PuzzlesViewProps {
   initialSection?: PuzzleSection;
@@ -30,13 +31,40 @@ interface PuzzlesViewProps {
 }
 
 export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
-  initialSection = 'starter',
+  initialSection = 'trail',
   onGoPlayBot,
 }) => {
-  const { store, markPersonalPuzzleAttempt, completeWarmupStep } = useChessStore();
-  const { isPro, remainingDailyPuzzles, consumeDailyQuota, openUpgradeModal } = useEntitlements();
+  const { store, markPersonalPuzzleAttempt, completeWarmupStep, recordRoadwayProgress } =
+    useChessStore();
+  const { isPro, maxRoadwayZone, remainingDailyPuzzles, consumeDailyQuota, openUpgradeModal } =
+    useEntitlements();
 
   const [section, setSection] = useState<PuzzleSection>(initialSection);
+
+  // Sync if parent changes initialSection (e.g. from Review -> Mistakes)
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
+
+  // Sub-nav horizontal scroll fade detection (no visible native scrollbar, fade only when scrollable)
+  const subNavRef = useRef<HTMLDivElement>(null);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const checkSubNavOverflow = useCallback(() => {
+    const el = subNavRef.current;
+    if (!el) return;
+    setCanScrollRight(el.scrollWidth > el.clientWidth + 2 && el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    checkSubNavOverflow();
+    window.addEventListener('resize', checkSubNavOverflow);
+    return () => window.removeEventListener('resize', checkSubNavOverflow);
+  }, [checkSubNavOverflow]);
+
+  // Active Trail node solving state (null = show topographic map)
+  const [activeTrailIdx, setActiveTrailIdx] = useState<number | null>(null);
+  const [trailAttempts, setTrailAttempts] = useState(0);
 
   // Starter packs state
   const [packId, setPackId] = useState<string>('free_piece');
@@ -66,6 +94,8 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
   const [drillStatus, setDrillStatus] = useState<string>('Your move — convert the winning endgame.');
   const [drillThinking, setDrillThinking] = useState(false);
 
+  const activeTrailPuzzle =
+    activeTrailIdx !== null ? STARTER_PUZZLES[activeTrailIdx % STARTER_PUZZLES.length] : null;
   const activeStarter = packPuzzles[puzzleIdx % Math.max(1, packPuzzles.length)];
   const activePersonal =
     store.personalPuzzles[personalIdx % Math.max(1, store.personalPuzzles.length)];
@@ -76,6 +106,30 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     setStatus('solving');
     setShowHint(false);
     setSolvedFen(null);
+    setTrailAttempts(0);
+  };
+
+  const handleTrailMove = (from: string, to: string, promo?: PieceType) => {
+    if (!activeTrailPuzzle || status === 'correct') return false;
+    const expected = activeTrailPuzzle.solutionUci[0];
+    const played = `${from}${to}${promo ?? ''}`;
+    const c = new Chess(activeTrailPuzzle.fen);
+    const m = c.move({ from, to, promotion: promo ?? 'q' });
+    if (!m) return false;
+
+    if (played.startsWith(expected.slice(0, 4))) {
+      soundEngine.play('brilliant');
+      setSolvedFen(c.fen());
+      setStatus('correct');
+      const stars: 1 | 2 | 3 = trailAttempts === 0 && !showHint ? 3 : trailAttempts <= 1 ? 2 : 1;
+      recordRoadwayProgress(activeTrailPuzzle.id, { stars });
+      completeWarmupStep('tacticsDrill');
+    } else {
+      soundEngine.play('blunder');
+      setTrailAttempts((a) => a + 1);
+      setStatus('wrong');
+    }
+    return true;
   };
 
   const handleStarterMove = (from: string, to: string, promo?: PieceType) => {
@@ -128,7 +182,6 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     return true;
   };
 
-  // Opening Trainer Board FEN
   const openingFen = useMemo(() => {
     const c = new Chess();
     for (let i = 0; i < openingStep && i < activeOpening.movesUci.length; i++) {
@@ -144,7 +197,6 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     if (`${from}${to}` === expected.slice(0, 4)) {
       soundEngine.play('move');
       let nextStep = openingStep + 1;
-      // Auto-play opponent's book reply if next move belongs to opponent
       const checkBoard = new Chess();
       for (let i = 0; i < nextStep; i++) {
         const u = activeOpening.movesUci[i];
@@ -161,12 +213,13 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
       );
     } else {
       soundEngine.play('blunder');
-      setOpeningFeedback(`Not the book move. Hint: move from ${expected.slice(0, 2)} to ${expected.slice(2, 4)}.`);
+      setOpeningFeedback(
+        `Not the book move. Hint: move from ${expected.slice(0, 2)} to ${expected.slice(2, 4)}.`
+      );
     }
     return true;
   };
 
-  // Endgame Drill move
   const handleDrillMove = async (from: string, to: string, promo?: PieceType) => {
     if (drillThinking) return false;
     const c = drillChessRef.current;
@@ -188,7 +241,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
     }
 
     setDrillThinking(true);
-    const reply = await chooseBotMove(c.fen(), BOT_PROFILES[4]); // 800-level defense
+    const reply = await chooseBotMove(c.fen(), BOT_PROFILES[4]);
     if (reply && reply.length >= 4 && !c.isGameOver()) {
       c.move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: 'q' });
       setDrillFen(c.fen());
@@ -198,212 +251,428 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
   };
 
   const switchSection = (target: PuzzleSection) => {
-    const proOnly: PuzzleSection[] = ['mistakes', 'warmup', 'openings', 'endgames'];
-    if (proOnly.includes(target) && !isPro) {
-      const keyMap = {
-        mistakes: 'personal_puzzles',
-        warmup: 'daily_warmup',
-        openings: 'opening_trainer',
-        endgames: 'endgame_drills',
-      } as const;
-      openUpgradeModal(keyMap[target as keyof typeof keyMap]);
-      return;
-    }
     setSection(target);
+    setActiveTrailIdx(null);
     resetPuzzleUi();
   };
 
-  // Determine active board props for starter / mistakes
-  const currentPuzzleObj = section === 'mistakes' ? activePersonal : activeStarter;
-  const puzzleFen = solvedFen ?? currentPuzzleObj?.fen ?? new Chess().fen();
-  const puzzleOrientation: PieceColor = useMemo(() => {
-    try {
-      return new Chess(currentPuzzleObj?.fen).turn();
-    } catch {
-      return 'w';
-    }
-  }, [currentPuzzleObj]);
+  const subTabs: Array<{ id: PuzzleSection; label: string; proOnly?: boolean }> = [
+    { id: 'trail', label: 'Trail' },
+    { id: 'starter', label: 'Packs' },
+    { id: 'mistakes', label: 'Mistakes', proOnly: true },
+    { id: 'warmup', label: 'Warm-up', proOnly: true },
+    { id: 'openings', label: 'Openings', proOnly: true },
+    { id: 'endgames', label: 'Endgames', proOnly: true },
+  ];
 
-  const hintArrows: BoardArrow[] =
-    showHint && currentPuzzleObj?.solutionUci[0]
-      ? [
-          {
-            from: currentPuzzleObj.solutionUci[0].slice(0, 2),
-            to: currentPuzzleObj.solutionUci[0].slice(2, 4),
-            color: '#38BDF8',
-          },
-        ]
-      : [];
+  // Determine current interactive puzzle board when in Trail Node / Packs / Mistakes
+  const renderBoardPuzzleRoom = (
+    puzzle: { title: string; rating?: number; fen: string; solutionUci: string[]; explanation: string; hintText?: string },
+    onMoveHandler: (from: string, to: string, promo?: PieceType) => boolean,
+    onNext: () => void,
+    headerLeft?: React.ReactNode
+  ) => {
+    const turnColor: PieceColor = new Chess(puzzle.fen).turn();
+    const hintArrows: BoardArrow[] =
+      showHint && puzzle.solutionUci[0]
+        ? [
+            {
+              from: puzzle.solutionUci[0].slice(0, 2),
+              to: puzzle.solutionUci[0].slice(2, 4),
+              color: 'rgba(200, 155, 84, 0.9)',
+            },
+          ]
+        : [];
 
-  return (
-    <div className="max-w-[1220px] mx-auto px-4 py-4 space-y-4">
-      {/* Sub-navigation tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#26323F] pb-3">
-        {[
-          { id: 'starter' as const, label: 'Starter Packs', pro: false, icon: Puzzle },
-          { id: 'mistakes' as const, label: `Fix Your Mistakes (${store.personalPuzzles.length})`, pro: true, icon: RotateCcw },
-          { id: 'warmup' as const, label: 'Daily 5-Min Warm-Up', pro: true, icon: Flame },
-          { id: 'openings' as const, label: 'Opening Trainer', pro: true, icon: BookOpen },
-          { id: 'endgames' as const, label: 'Endgame Drill Room', pro: true, icon: Crown },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const locked = tab.pro && !isPro;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => switchSection(tab.id)}
-              className={`px-3 py-1.5 rounded text-xs font-medium border flex items-center gap-1.5 cursor-pointer ${
-                section === tab.id
-                  ? 'bg-[#1F2933] text-[#F1F5F9] border-[#4ADE80]/50'
-                  : 'bg-[#182028] text-[#94A3B8] border-[#26323F] hover:text-[#F1F5F9]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {tab.label}
-              {locked && <Lock className="w-3 h-3 text-[#F59E0B]" />}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* SECTION: DAILY 5-MINUTE WARM-UP */}
-      {section === 'warmup' && (
-        <div className="max-w-2xl mx-auto p-5 rounded-md bg-[#182028] border border-[#26323F] space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-[#F1F5F9]">Daily 5-Minute Warm-Up</h2>
-              <p className="text-xs text-[#94A3B8]">
-                A focused 3-step routine to build pattern recognition before playing.
-              </p>
-            </div>
-            <div className="px-3 py-1.5 rounded bg-[#0F1419] border border-[#26323F] text-xs font-mono-tabular text-[#4ADE80]">
-              Streak: {store.dailyWarmup.streak} days
-            </div>
+    return (
+      <div className="flex-1 min-h-0 flex flex-col min-[960px]:flex-row overflow-y-auto min-[960px]:overflow-hidden mobile-bottom-safe">
+        {/* Board Stage */}
+        <div className="flex-1 min-w-0 flex flex-col items-center justify-center p-3 min-[960px]:p-5">
+          <div
+            className="w-full"
+            style={{ maxWidth: 'min(100%, calc(100dvh - 180px), 560px)' }}
+          >
+            <Chessboard
+              fen={solvedFen ?? puzzle.fen}
+              orientation={turnColor}
+              themeId={store.profile.boardTheme}
+              interactive={status !== 'correct'}
+              allowedColors={[turnColor]}
+              autoQueen={store.profile.autoQueen}
+              arrows={hintArrows}
+              onMove={onMoveHandler}
+            />
           </div>
+        </div>
 
-          <div className="space-y-2">
-            {[
-              {
-                key: 'blunderPuzzles' as const,
-                title: '1. Solve 2 Personal Blunder Puzzles',
-                done: store.dailyWarmup.stepsCompleted.blunderPuzzles,
-                action: () => setSection('mistakes'),
-              },
-              {
-                key: 'tacticsDrill' as const,
-                title: '2. Complete a 300–800 Elo Tactics Drill',
-                done: store.dailyWarmup.stepsCompleted.tacticsDrill,
-                action: () => setSection('starter'),
-              },
-              {
-                key: 'coachGame' as const,
-                title: '3. Play 1 Coach Mode Bot Match',
-                done: store.dailyWarmup.stepsCompleted.coachGame,
-                action: onGoPlayBot,
-              },
-            ].map((step) => (
-              <div
-                key={step.key}
-                className="p-3 rounded bg-[#0F1419] border border-[#26323F] flex items-center justify-between"
-              >
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2
-                    className={`w-4 h-4 ${step.done ? 'text-[#4ADE80]' : 'text-[#475569]'}`}
-                  />
-                  <span className="text-sm text-[#F1F5F9]">{step.title}</span>
+        {/* Right Rail */}
+        <aside className="w-full min-[960px]:w-[360px] shrink-0 bg-[#161412] border-t min-[960px]:border-t-0 min-[960px]:border-l border-[#2B2723] p-4 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            {headerLeft}
+            <div>
+              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#C89B54]">
+                {turnColor === 'w' ? 'White to move' : 'Black to move'}
+                {puzzle.rating ? ` · ${puzzle.rating} Elo` : ''}
+              </div>
+              <h3 className="font-serif-editorial text-lg font-semibold text-[#EFEAE0] mt-0.5">
+                {puzzle.title}
+              </h3>
+            </div>
+
+            {status === 'correct' && (
+              <div className="p-3 rounded-[4px] bg-[#6F9E72]/15 border border-[#6F9E72]/40 space-y-1">
+                <div className="text-xs font-semibold text-[#6F9E72] flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Solved cleanly
                 </div>
+                <p className="text-xs text-[#EFEAE0]/90 leading-relaxed">{puzzle.explanation}</p>
+              </div>
+            )}
+
+            {status === 'wrong' && (
+              <div className="p-3 rounded-[4px] bg-[#B54B3C]/15 border border-[#B54B3C]/40 text-xs text-[#EFEAE0]">
+                Not quite — check for captures, checks, and undefended pieces. Try again!
+              </div>
+            )}
+
+            {showHint && puzzle.hintText && status !== 'correct' && (
+              <div className="p-3 rounded-[4px] bg-[#1A1816] border border-[#C89B54]/40 text-xs text-[#EFEAE0]/90">
+                <strong className="text-[#C89B54]">Hint:</strong> {puzzle.hintText}
+              </div>
+            )}
+
+            {quotaReached && !isPro && (
+              <div className="p-3 rounded-[4px] bg-[#1A1816] border border-[#C89B54]/50 space-y-2 text-xs">
+                <p className="text-[#EFEAE0]">Daily free puzzle quota reached.</p>
                 <button
                   type="button"
-                  onClick={step.action}
-                  className="px-3 py-1 rounded text-xs font-medium bg-[#182028] hover:bg-[#1F2933] border border-[#26323F] text-[#4ADE80] flex items-center gap-1 cursor-pointer"
+                  onClick={() => openUpgradeModal('personal_puzzles')}
+                  className="px-3 py-1.5 rounded-[4px] bg-[#C89B54] text-[#121110] font-semibold cursor-pointer"
                 >
-                  {step.done ? 'Replay' : 'Start'}
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  Unlock Unlimited Puzzles
                 </button>
               </div>
-            ))}
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-3 border-t border-[#2B2723]">
+            <button
+              type="button"
+              onClick={() => setShowHint(true)}
+              disabled={status === 'correct'}
+              className="py-2 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] text-xs font-medium text-[#EFEAE0] inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            >
+              <Lightbulb className="w-3.5 h-3.5 text-[#C89B54]" />
+              Hint
+            </button>
+            {status === 'correct' ? (
+              <button
+                type="button"
+                onClick={onNext}
+                className="py-2 rounded-[4px] bg-[#C89B54] hover:bg-[#D4A963] text-[#121110] text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+              >
+                Next
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={resetPuzzleUi}
+                className="py-2 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] text-xs font-medium text-[#A39A8E] hover:text-[#EFEAE0] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset
+              </button>
+            )}
+          </div>
+        </aside>
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex flex-col min-h-[calc(100dvh-48px)] min-[960px]:h-dvh bg-[#121110]">
+      {/* Sub-Nav Bar: hidden native scrollbar + conditional right-edge mask fade */}
+      <div className="sticky top-12 min-[960px]:top-0 z-20 bg-[#161412] border-b border-[#2B2723] px-3 sm:px-5 shrink-0">
+        <div
+          ref={subNavRef}
+          onScroll={checkSubNavOverflow}
+          className={`flex items-center gap-1.5 py-2 overflow-x-auto no-scrollbar ${
+            canScrollRight ? 'scroll-fade-right' : ''
+          }`}
+        >
+          {subTabs.map((t) => {
+            const active = section === t.id;
+            const locked = Boolean(t.proOnly && !isPro);
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => switchSection(t.id)}
+                className={`px-3 py-1.5 rounded-[4px] text-xs font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#24201C] text-[#EFEAE0] border border-[#C89B54]/60'
+                    : 'text-[#A39A8E] hover:text-[#EFEAE0] hover:bg-[#1A1816] border border-transparent'
+                }`}
+              >
+                <span>{t.label}</span>
+                {locked && <Lock className="w-3 h-3 text-[#C89B54]" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* SECTION: TRAIL */}
+      {section === 'trail' && activeTrailIdx === null && (
+        <div className="flex-1 overflow-y-auto">
+          <PuzzleTrailMap
+            puzzles={STARTER_PUZZLES}
+            progress={store.roadwayProgress}
+            maxZone={maxRoadwayZone}
+            onSelectNode={(idx) => {
+              setActiveTrailIdx(idx);
+              resetPuzzleUi();
+            }}
+            onLockedClick={() => openUpgradeModal('personal_puzzles')}
+          />
+        </div>
+      )}
+
+      {section === 'trail' && activeTrailIdx !== null && activeTrailPuzzle &&
+        renderBoardPuzzleRoom(
+          activeTrailPuzzle,
+          handleTrailMove,
+          () => {
+            const next = activeTrailIdx + 1;
+            if (next < Math.min(16, STARTER_PUZZLES.length)) {
+              setActiveTrailIdx(next);
+              resetPuzzleUi();
+            } else {
+              setActiveTrailIdx(null);
+            }
+          },
+          <button
+            type="button"
+            onClick={() => setActiveTrailIdx(null)}
+            className="inline-flex items-center gap-1.5 text-xs text-[#A39A8E] hover:text-[#EFEAE0] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back to Trail Map
+          </button>
+        )}
+
+      {/* SECTION: STARTER PACKS */}
+      {section === 'starter' && activeStarter && (
+        <div className="flex-1 min-h-0 flex flex-col">
+          <div className="px-4 py-2 border-b border-[#2B2723] bg-[#141210] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar shrink-0">
+            <div className="flex items-center gap-1.5">
+              {PUZZLE_PACKS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setPackId(p.id);
+                    setPuzzleIdx(0);
+                    resetPuzzleUi();
+                  }}
+                  className={`px-2.5 py-1 rounded-[4px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                    packId === p.id
+                      ? 'bg-[#C89B54] text-[#121110] font-semibold'
+                      : 'bg-[#1A1816] border border-[#2B2723] text-[#A39A8E] hover:text-[#EFEAE0]'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] font-mono-tabular text-[#C89B54] whitespace-nowrap">
+              Streak: {streak}
+            </span>
+          </div>
+          {renderBoardPuzzleRoom(activeStarter, handleStarterMove, () => {
+            setPuzzleIdx((i) => i + 1);
+            resetPuzzleUi();
+          })}
+        </div>
+      )}
+
+      {/* SECTION: MISTAKES */}
+      {section === 'mistakes' && (
+        <div className="flex-1 min-h-0 flex flex-col">
+          {!isPro ? (
+            <div className="max-w-md mx-auto my-auto p-6 rounded-[6px] bg-[#1A1816] border border-[#2B2723] text-center space-y-3">
+              <Crown className="w-6 h-6 text-[#C89B54] mx-auto" />
+              <h3 className="font-serif-editorial text-lg font-semibold text-[#EFEAE0]">
+                Personalized Mistakes Deck
+              </h3>
+              <p className="text-xs text-[#A39A8E]">
+                Turn your own blunders from reviewed games into custom tactical drills.
+              </p>
+              <button
+                type="button"
+                onClick={() => openUpgradeModal('personal_puzzles')}
+                className="px-4 py-2 rounded-[4px] bg-[#C89B54] text-[#121110] text-xs font-semibold cursor-pointer"
+              >
+                Unlock Mistakes Deck
+              </button>
+            </div>
+          ) : !activePersonal ? (
+            <div className="max-w-md mx-auto my-auto p-6 rounded-[6px] bg-[#1A1816] border border-[#2B2723] text-center space-y-3">
+              <h3 className="font-serif-editorial text-lg font-semibold text-[#EFEAE0]">
+                No personal mistakes queued yet
+              </h3>
+              <p className="text-xs text-[#A39A8E]">
+                Play a bot match and open Review to generate personalized drills from your games.
+              </p>
+              <button
+                type="button"
+                onClick={onGoPlayBot}
+                className="px-4 py-2 rounded-[4px] bg-[#C89B54] text-[#121110] text-xs font-semibold cursor-pointer"
+              >
+                Play a Bot Match
+              </button>
+            </div>
+          ) : (
+            renderBoardPuzzleRoom(
+              {
+                title: activePersonal.theme,
+                fen: activePersonal.fen,
+                solutionUci: activePersonal.solutionUci,
+                explanation: activePersonal.explanation,
+              },
+              handlePersonalMove,
+              () => {
+                setPersonalIdx((i) => i + 1);
+                resetPuzzleUi();
+              }
+            )
+          )}
+        </div>
+      )}
+
+      {/* SECTION: WARM-UP */}
+      {section === 'warmup' && (
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 mobile-bottom-safe">
+          <div className="max-w-lg mx-auto rounded-[6px] bg-[#1A1816] border border-[#2B2723] p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-serif-editorial text-xl font-semibold text-[#EFEAE0] flex items-center gap-2">
+                <Flame className="w-5 h-5 text-[#C89B54]" />
+                Daily Warm-up
+              </h3>
+              <span className="font-mono-tabular text-xs text-[#C89B54]">
+                {store.dailyWarmup.streak} day streak
+              </span>
+            </div>
+            <div className="space-y-2.5 text-xs">
+              {[
+                { key: 'tacticsDrill' as const, label: 'Solve a tactical puzzle', action: () => switchSection('trail') },
+                { key: 'blunderPuzzles' as const, label: 'Drill a personal mistake', action: () => switchSection('mistakes') },
+                { key: 'coachGame' as const, label: 'Play a coached bot match', action: onGoPlayBot },
+              ].map((step) => {
+                const done = store.dailyWarmup.stepsCompleted[step.key];
+                return (
+                  <div
+                    key={step.key}
+                    className="p-3 rounded-[4px] bg-[#161412] border border-[#2B2723] flex items-center justify-between gap-3"
+                  >
+                    <span className={done ? 'text-[#6F9E72] line-through' : 'text-[#EFEAE0]'}>
+                      {step.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={step.action}
+                      className="px-3 py-1 rounded-[4px] bg-[#24201C] border border-[#2B2723] text-[#C89B54] font-semibold cursor-pointer"
+                    >
+                      {done ? 'Done' : 'Start'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
 
-      {/* SECTION: OPENING TRAINER */}
+      {/* SECTION: OPENINGS */}
       {section === 'openings' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
-          <div className="flex justify-center">
-            <div className="w-full max-w-[560px]">
+        <div className="flex-1 min-h-0 flex flex-col min-[960px]:flex-row overflow-y-auto min-[960px]:overflow-hidden mobile-bottom-safe">
+          <div className="flex-1 flex items-center justify-center p-3 min-[960px]:p-5">
+            <div className="w-full" style={{ maxWidth: 'min(100%, calc(100dvh - 180px), 560px)' }}>
               <Chessboard
                 fen={openingFen}
                 orientation={activeOpening.side}
                 themeId={store.profile.boardTheme}
-                interactive={openingStep < activeOpening.movesUci.length}
+                interactive={isPro}
                 allowedColors={[activeOpening.side]}
+                autoQueen
                 onMove={handleOpeningMove}
               />
             </div>
           </div>
-          <div className="bg-[#182028] border border-[#26323F] rounded-md p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-[#F1F5F9]">Opening Repertoire Trainer</h3>
-            <div className="space-y-1.5">
+          <aside className="w-full min-[960px]:w-[360px] shrink-0 bg-[#161412] border-t min-[960px]:border-t-0 min-[960px]:border-l border-[#2B2723] p-4 space-y-3">
+            <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular uppercase tracking-wider text-[#C89B54]">
+              <BookOpen className="w-3.5 h-3.5" />
+              Opening Trainer
+            </div>
+            <div className="flex flex-wrap gap-1.5">
               {OPENING_LINES.map((o) => (
                 <button
                   key={o.id}
                   type="button"
                   onClick={() => {
                     setOpeningId(o.id);
-                    const startStep = o.side === 'b' ? 1 : 0;
-                    setOpeningStep(startStep);
-                    setOpeningFeedback(o.notes[0] ?? 'Play the next book move.');
+                    setOpeningStep(0);
+                    setOpeningFeedback('Play the next move in the line.');
                   }}
-                  className={`w-full text-left px-3 py-2 rounded text-xs border cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-[4px] text-xs cursor-pointer ${
                     openingId === o.id
-                      ? 'bg-[#1F2933] border-[#4ADE80]/50 text-[#F1F5F9]'
-                      : 'bg-[#0F1419] border-[#26323F] text-[#94A3B8]'
+                      ? 'bg-[#C89B54] text-[#121110] font-semibold'
+                      : 'bg-[#1A1816] border border-[#2B2723] text-[#A39A8E]'
                   }`}
                 >
-                  <div className="font-semibold">{o.name}</div>
-                  <div className="text-[11px] text-[#94A3B8] mt-0.5">{o.summary}</div>
+                  {o.name}
                 </button>
               ))}
             </div>
-            <div className="p-3 rounded bg-[#0F1419] border border-[#26323F] text-xs text-[#CBD5E1]">
+            <p className="text-xs text-[#EFEAE0] bg-[#1A1816] border border-[#2B2723] rounded-[4px] p-3">
               {openingFeedback}
-            </div>
+            </p>
             <button
               type="button"
               onClick={() => {
-                setOpeningStep(activeOpening.side === 'b' ? 1 : 0);
-                setOpeningFeedback('Line reset. Play the next book move.');
+                setOpeningStep(0);
+                setOpeningFeedback('Line reset. Play the opening moves.');
               }}
-              className="w-full py-2 rounded text-xs font-medium bg-[#1F2933] hover:bg-[#26323F] border border-[#26323F] text-[#F1F5F9] cursor-pointer"
+              className="w-full py-2 rounded-[4px] bg-[#1A1816] border border-[#2B2723] text-xs text-[#EFEAE0] cursor-pointer"
             >
               Restart Line
             </button>
-          </div>
+          </aside>
         </div>
       )}
 
-      {/* SECTION: ENDGAME DRILLS */}
+      {/* SECTION: ENDGAMES */}
       {section === 'endgames' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
-          <div className="flex justify-center">
-            <div className="w-full max-w-[560px]">
+        <div className="flex-1 min-h-0 flex flex-col min-[960px]:flex-row overflow-y-auto min-[960px]:overflow-hidden mobile-bottom-safe">
+          <div className="flex-1 flex items-center justify-center p-3 min-[960px]:p-5">
+            <div className="w-full" style={{ maxWidth: 'min(100%, calc(100dvh - 180px), 560px)' }}>
               <Chessboard
                 fen={drillFen}
                 orientation="w"
                 themeId={store.profile.boardTheme}
                 interactive={!drillThinking}
                 allowedColors={['w']}
-                autoQueen={store.profile.autoQueen}
-                onMove={(from, to, promo) => {
-                  handleDrillMove(from, to, promo);
-                }}
+                autoQueen
+                onMove={handleDrillMove}
               />
             </div>
           </div>
-          <div className="bg-[#182028] border border-[#26323F] rounded-md p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-[#F1F5F9]">Endgame Drill Room</h3>
-            <div className="space-y-1.5">
+          <aside className="w-full min-[960px]:w-[360px] shrink-0 bg-[#161412] border-t min-[960px]:border-t-0 min-[960px]:border-l border-[#2B2723] p-4 space-y-3">
+            <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#C89B54]">
+              Endgame Drills
+            </div>
+            <div className="flex flex-wrap gap-1.5">
               {ENDGAME_DRILLS.map((d) => (
                 <button
                   key={d.id}
@@ -414,21 +683,19 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
                     setDrillFen(d.fen);
                     setDrillStatus(d.goal);
                   }}
-                  className={`w-full text-left px-3 py-2 rounded text-xs border cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-[4px] text-xs cursor-pointer ${
                     drillId === d.id
-                      ? 'bg-[#1F2933] border-[#4ADE80]/50 text-[#F1F5F9]'
-                      : 'bg-[#0F1419] border-[#26323F] text-[#94A3B8]'
+                      ? 'bg-[#C89B54] text-[#121110] font-semibold'
+                      : 'bg-[#1A1816] border border-[#2B2723] text-[#A39A8E]'
                   }`}
                 >
-                  <div className="font-semibold">{d.title}</div>
-                  <div className="text-[11px] text-[#94A3B8] mt-0.5">{d.goal}</div>
+                  {d.title}
                 </button>
               ))}
             </div>
-            <div className="p-3 rounded bg-[#0F1419] border border-[#26323F] space-y-1">
-              <div className="text-xs font-medium text-[#4ADE80]">{drillStatus}</div>
-              <div className="text-[11px] text-[#94A3B8]">Tip: {activeDrill.tip}</div>
-            </div>
+            <p className="text-xs text-[#EFEAE0] bg-[#1A1816] border border-[#2B2723] rounded-[4px] p-3">
+              {drillStatus}
+            </p>
             <button
               type="button"
               onClick={() => {
@@ -436,169 +703,11 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
                 setDrillFen(activeDrill.fen);
                 setDrillStatus(activeDrill.goal);
               }}
-              className="w-full py-2 rounded text-xs font-medium bg-[#1F2933] hover:bg-[#26323F] border border-[#26323F] text-[#F1F5F9] cursor-pointer"
+              className="w-full py-2 rounded-[4px] bg-[#1A1816] border border-[#2B2723] text-xs text-[#EFEAE0] cursor-pointer"
             >
               Reset Drill
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* SECTION: STARTER PACKS & FIX YOUR MISTAKES */}
-      {(section === 'starter' || section === 'mistakes') && (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
-          <div className="flex flex-col items-center">
-            {section === 'mistakes' && store.personalPuzzles.length === 0 ? (
-              <div className="w-full max-w-[560px] p-8 rounded-md bg-[#182028] border border-[#26323F] text-center space-y-3">
-                <h3 className="text-sm font-semibold text-[#F1F5F9]">No Saved Game Mistakes Yet</h3>
-                <p className="text-xs text-[#94A3B8]">
-                  Finish a Bot or 1v1 match and open Post-Game Review — every blunder and missed
-                  win is automatically added here for practice.
-                </p>
-                <button
-                  type="button"
-                  onClick={onGoPlayBot}
-                  className="px-3.5 py-2 rounded text-xs font-semibold bg-[#4ADE80] text-[#0F1419] cursor-pointer"
-                >
-                  Play a Bot Match
-                </button>
-              </div>
-            ) : (
-              <div className="w-full max-w-[560px] space-y-2">
-                <div className="px-3 py-2 rounded-md bg-[#182028] border border-[#26323F] flex items-center justify-between text-xs">
-                  <span className="font-medium text-[#F1F5F9]">
-                    {puzzleOrientation === 'w' ? 'White to move' : 'Black to move'} — Find the best
-                    move
-                  </span>
-                  <span className="font-mono-tabular text-[#94A3B8]">
-                    {section === 'starter'
-                      ? isPro
-                        ? `Streak: ${streak}`
-                        : `${remainingDailyPuzzles} free left today`
-                      : `Solved ${activePersonal?.solvedCount ?? 0}x`}
-                  </span>
-                </div>
-
-                <Chessboard
-                  fen={puzzleFen}
-                  orientation={puzzleOrientation}
-                  themeId={store.profile.boardTheme}
-                  interactive={!quotaReached && status !== 'correct'}
-                  allowedColors={[puzzleOrientation]}
-                  arrows={hintArrows}
-                  onMove={section === 'mistakes' ? handlePersonalMove : handleStarterMove}
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="bg-[#182028] border border-[#26323F] rounded-md p-4 space-y-3">
-            {section === 'starter' ? (
-              <>
-                <div className="text-xs font-semibold text-[#F1F5F9]">300–800 Elo Skill Packs</div>
-                <div className="space-y-1.5">
-                  {PUZZLE_PACKS.map((pack) => (
-                    <button
-                      key={pack.id}
-                      type="button"
-                      onClick={() => {
-                        setPackId(pack.id);
-                        setPuzzleIdx(0);
-                        resetPuzzleUi();
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded text-xs border cursor-pointer ${
-                        packId === pack.id
-                          ? 'bg-[#1F2933] border-[#4ADE80]/50 text-[#F1F5F9]'
-                          : 'bg-[#0F1419] border-[#26323F] text-[#94A3B8]'
-                      }`}
-                    >
-                      <div className="font-medium">{pack.label}</div>
-                      <div className="text-[11px] text-[#64748B]">{pack.subtitle}</div>
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="space-y-1">
-                <div className="text-xs font-semibold text-[#F1F5F9]">
-                  {activePersonal?.theme ?? 'Fix Your Mistakes Deck'}
-                </div>
-                <div className="text-[11px] text-[#94A3B8]">
-                  Puzzle {store.personalPuzzles.length > 0 ? (personalIdx % store.personalPuzzles.length) + 1 : 0}{' '}
-                  of {store.personalPuzzles.length}
-                </div>
-              </div>
-            )}
-
-            {quotaReached && (
-              <div className="p-3 rounded bg-[#0F1419] border border-[#F59E0B]/40 space-y-2 text-xs">
-                <div className="font-medium text-[#F59E0B]">15 free puzzles reached for today</div>
-                <p className="text-[#94A3B8]">
-                  Come back tomorrow when your daily quota resets, or unlock unlimited puzzles with
-                  Pro.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => openUpgradeModal('personal_puzzles')}
-                  className="px-3 py-1.5 rounded bg-[#4ADE80] text-[#0F1419] font-semibold cursor-pointer"
-                >
-                  View Pro Plan
-                </button>
-              </div>
-            )}
-
-            {currentPuzzleObj && !quotaReached && (
-              <div className="p-3 rounded bg-[#0F1419] border border-[#26323F] space-y-2">
-                {status === 'solving' && (
-                  <p className="text-xs text-[#CBD5E1]">
-                    {showHint
-                      ? 'hintText' in currentPuzzleObj
-                        ? currentPuzzleObj.hintText
-                        : 'Follow the highlighted arrow to find the winning move.'
-                      : 'Look for undefended pieces, checks, or forcing captures.'}
-                  </p>
-                )}
-                {status === 'correct' && (
-                  <div className="space-y-1">
-                    <div className="text-xs font-semibold text-[#4ADE80]">Correct!</div>
-                    <p className="text-xs text-[#CBD5E1]">{currentPuzzleObj.explanation}</p>
-                  </div>
-                )}
-                {status === 'wrong' && (
-                  <div className="space-y-1">
-                    <div className="text-xs font-semibold text-[#E53935]">Not quite — try again</div>
-                    <p className="text-xs text-[#94A3B8]">
-                      Look again for the most forcing move, or click Hint.
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setShowHint(true)}
-                disabled={status === 'correct' || !currentPuzzleObj}
-                className="flex-1 py-2 rounded text-xs font-medium bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#38BDF8] flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
-              >
-                <Lightbulb className="w-3.5 h-3.5" />
-                Hint
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (section === 'mistakes') setPersonalIdx((i) => i + 1);
-                  else setPuzzleIdx((i) => i + 1);
-                  resetPuzzleUi();
-                }}
-                disabled={!currentPuzzleObj}
-                className="flex-1 py-2 rounded text-xs font-semibold bg-[#4ADE80] hover:bg-[#3FCF74] text-[#0F1419] disabled:opacity-40 cursor-pointer"
-              >
-                Next Puzzle
-              </button>
-            </div>
-          </div>
+          </aside>
         </div>
       )}
     </div>

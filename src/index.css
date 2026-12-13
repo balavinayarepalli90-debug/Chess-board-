@@ -1,15 +1,29 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #0F1419;
-  --bg-panel: #182028;
-  --bg-hover: #1F2933;
-  --border-hairline: #26323F;
-  --text-primary: #F1F5F9;
-  --text-muted: #94A3B8;
-  --accent-emerald: #4ADE80;
-  --accent-sky: #38BDF8;
-  --accent-gold: #F59E0B;
+  --bg-canvas: #121110;
+  --bg-rail: #161412;
+  --bg-panel: #1A1816;
+  --bg-hover: #24201C;
+  --border-hairline: #2B2723;
+  --text-primary: #EFEAE0;
+  --text-muted: #A39A8E;
+  --text-dim: #756D63;
+  --accent-brass: #C89B54;
+  --accent-brass-hover: #D4A963;
+  --accent-sage: #6F9E72;
+  --accent-crimson: #B54B3C;
+}
+
+/* Subtle tier accent shifts — strictly within the warm editorial palette */
+:root[data-tier="tactician"] {
+  --accent-brass: #CFA35C;
+}
+:root[data-tier="master"] {
+  --accent-brass: #D9AC5E;
+}
+:root[data-tier="sovereign"] {
+  --accent-brass: #E0B566;
 }
 
 * {
@@ -25,6 +39,11 @@ body,
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+.font-serif-editorial {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.015em;
+}
+
 .font-mono-tabular {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
@@ -34,12 +53,38 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
+select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--accent-emerald);
+  outline: 2px solid var(--accent-brass);
   outline-offset: 2px;
 }
 
-/* Custom subtle scrollbars */
+/* Hide native scrollbars cleanly */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Subtle right-edge fade mask for scrollable horizontal strips */
+.scroll-fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+}
+
+/* Mobile bottom-bar clearance */
+.mobile-bottom-safe {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 960px) {
+  .mobile-bottom-safe {
+    padding-bottom: 32px;
+  }
+}
+
+/* Custom subtle scrollbars for vertical rails */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -48,19 +93,19 @@ textarea:focus-visible,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #26323F;
+  background: #2B2723;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #3D3731;
 }
 
 @keyframes dangerPulse {
   0%, 100% {
-    box-shadow: inset 0 0 0 3px rgba(229, 57, 53, 0.9);
+    box-shadow: inset 0 0 0 3px rgba(181, 75, 60, 0.85);
   }
   50% {
-    box-shadow: inset 0 0 0 4px rgba(229, 57, 53, 0.45);
+    box-shadow: inset 0 0 0 4px rgba(181, 75, 60, 0.4);
   }
 }
 
@@ -70,18 +115,18 @@ textarea:focus-visible,
 
 @keyframes pieceSlideIn {
   from {
-    transform: translate(var(--slide-x, 0%), var(--slide-y, 0%)) scale(1.06);
+    transform: translate(var(--slide-x, 0%), var(--slide-y, 0%));
   }
   to {
-    transform: translate(0%, 0%) scale(1);
+    transform: translate(0%, 0%);
   }
 }
 
 .piece-slide {
-  animation: pieceSlideIn 165ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pieceSlideIn 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
 
-.piece-crisp {
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.32));
+.piece-dragging-shadow {
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.28));
 }

@@ -1,12 +1,37 @@
-import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
-import { FeatureKey, FREE_DAILY_LIMITS } from '../config/pricing';
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
+import {
+  FEATURE_MIN_TIER,
+  FeatureKey,
+  SubscriptionTier,
+  TIER_CONFIGS,
+  TierConfig,
+  tierSatisfies,
+} from '../config/pricing';
+import { RedeemValidationResult } from './redeemCodes';
 import { getLocalDateString, useChessStore } from '../storage/store';
 
-interface EntitlementsContextValue {
+export interface EntitlementsContextValue {
+  // 4-tier Crownline API
+  tier: SubscriptionTier;
+  unlockedTiers: SubscriptionTier[];
+  activeThemeTier: SubscriptionTier;
+  setActiveThemeTier: (tier: SubscriptionTier) => void;
+  redeemCode: (rawCode: string) => RedeemValidationResult;
+  redeemedCodes: string[];
+  hasTier: (minTier: SubscriptionTier) => boolean;
+  tierConfig: TierConfig;
+  maxRoadwayZone: 1 | 2 | 3 | 4;
+  unlockedBoardThemes: readonly string[];
+  botUnlockCount: number;
+  dailyReviewLimit: number;
+  dailyPuzzleLimit: number;
+  hintsPerGameLimit: number;
+
+  // Backward-compatible API
   isPro: boolean;
   canUseFeature: (key: FeatureKey) => boolean;
-  remainingDailyReviews: number; // Infinity when Pro
-  remainingDailyPuzzles: number; // Infinity when Pro
+  remainingDailyReviews: number; // Infinity when unlimited
+  remainingDailyPuzzles: number; // Infinity when unlimited
   consumeDailyQuota: (type: 'reviews' | 'puzzles') => boolean;
   upgradeModalOpen: boolean;
   upgradeTriggerFeature: FeatureKey | null;
@@ -19,17 +44,38 @@ interface EntitlementsContextValue {
 const EntitlementsContext = createContext<EntitlementsContextValue | null>(null);
 
 export const EntitlementsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { store, updateSubscription } = useChessStore();
+  const { store, updateSubscription, redeemSubscriptionCode, setActiveThemeTier } = useChessStore();
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [upgradeTriggerFeature, setUpgradeTriggerFeature] = useState<FeatureKey | null>(null);
 
+  const tier = store.subscription.tier;
+  const unlockedTiers = store.subscription.unlockedTiers;
+  const activeThemeTier = store.subscription.activeThemeTier;
+  const redeemedCodes = store.subscription.redeemedCodes;
+  const tierConfig = TIER_CONFIGS[tier];
+
+  // Sync root data-tier attribute for 4-tier CSS custom properties
+  useEffect(() => {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dataset.tier = activeThemeTier;
+    }
+  }, [activeThemeTier]);
+
   const isPro = useMemo(() => {
+    if (tier !== 'free') return true;
     if (store.subscription.plan === 'pro') return true;
     if (store.subscription.trialEndsAt) {
       return new Date(store.subscription.trialEndsAt).getTime() > Date.now();
     }
     return false;
-  }, [store.subscription]);
+  }, [tier, store.subscription.plan, store.subscription.trialEndsAt]);
+
+  const hasTier = useCallback(
+    (minTier: SubscriptionTier): boolean => {
+      return tierSatisfies(tier, minTier);
+    },
+    [tier]
+  );
 
   const today = getLocalDateString();
   const reviewsUsedToday =
@@ -37,24 +83,34 @@ export const EntitlementsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const puzzlesUsedToday =
     store.subscription.dailyUsage.date === today ? store.subscription.dailyUsage.puzzlesUsed : 0;
 
-  const remainingDailyReviews = isPro
-    ? Number.POSITIVE_INFINITY
-    : Math.max(0, FREE_DAILY_LIMITS.reviews - reviewsUsedToday);
+  const dailyReviewLimit = tierConfig.dailyQuotas.reviews;
+  const dailyPuzzleLimit = tierConfig.dailyQuotas.puzzles;
+  const hintsPerGameLimit = tierConfig.dailyQuotas.hintsPerGame;
 
-  const remainingDailyPuzzles = isPro
-    ? Number.POSITIVE_INFINITY
-    : Math.max(0, FREE_DAILY_LIMITS.puzzles - puzzlesUsedToday);
+  const remainingDailyReviews = Number.isFinite(dailyReviewLimit)
+    ? Math.max(0, dailyReviewLimit - reviewsUsedToday)
+    : Number.POSITIVE_INFINITY;
+
+  const remainingDailyPuzzles = Number.isFinite(dailyPuzzleLimit)
+    ? Math.max(0, dailyPuzzleLimit - puzzlesUsedToday)
+    : Number.POSITIVE_INFINITY;
 
   const canUseFeature = useCallback(
-    (_key: FeatureKey): boolean => {
-      return isPro;
+    (key: FeatureKey): boolean => {
+      const minTier = FEATURE_MIN_TIER[key];
+      if (tierSatisfies(tier, minTier)) return true;
+      // Preserve active trial access if trial is running on free tier
+      if (tier === 'free' && isPro) return true;
+      return false;
     },
-    [isPro]
+    [tier, isPro]
   );
 
   const consumeDailyQuota = useCallback(
     (type: 'reviews' | 'puzzles'): boolean => {
-      if (isPro) return true;
+      const limit = type === 'reviews' ? dailyReviewLimit : dailyPuzzleLimit;
+      if (!Number.isFinite(limit)) return true;
+
       const nowDate = getLocalDateString();
       const used =
         store.subscription.dailyUsage.date === nowDate
@@ -62,7 +118,7 @@ export const EntitlementsProvider: React.FC<{ children: React.ReactNode }> = ({ 
             ? store.subscription.dailyUsage.reviewsUsed
             : store.subscription.dailyUsage.puzzlesUsed
           : 0;
-      const limit = type === 'reviews' ? FREE_DAILY_LIMITS.reviews : FREE_DAILY_LIMITS.puzzles;
+
       if (used >= limit) return false;
 
       updateSubscription((prev) => {
@@ -81,7 +137,7 @@ export const EntitlementsProvider: React.FC<{ children: React.ReactNode }> = ({ 
       });
       return true;
     },
-    [isPro, store.subscription.dailyUsage, updateSubscription]
+    [dailyReviewLimit, dailyPuzzleLimit, store.subscription.dailyUsage, updateSubscription]
   );
 
   const openUpgradeModal = useCallback((triggerFeature?: FeatureKey) => {
@@ -97,30 +153,70 @@ export const EntitlementsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const activateProDemo = useCallback(
     (cycle: 'monthly' | 'yearly' = 'yearly') => {
       const trialEnd = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      updateSubscription((prev) => ({
-        ...prev,
-        plan: 'pro',
-        billingCycle: cycle,
-        trialEndsAt: trialEnd,
-      }));
+      updateSubscription((prev) => {
+        const nextUnlocked = prev.unlockedTiers.includes('tactician')
+          ? prev.unlockedTiers
+          : (['free', 'tactician', ...prev.unlockedTiers.filter((t) => t !== 'free' && t !== 'tactician')] as SubscriptionTier[]);
+        const nextTier: SubscriptionTier = prev.tier === 'free' ? 'tactician' : prev.tier;
+        return {
+          ...prev,
+          plan: 'pro',
+          tier: nextTier,
+          unlockedTiers: nextUnlocked,
+          activeThemeTier: prev.activeThemeTier === 'free' ? nextTier : prev.activeThemeTier,
+          billingCycle: cycle,
+          trialEndsAt: trialEnd,
+        };
+      });
       setUpgradeModalOpen(false);
     },
     [updateSubscription]
   );
 
   const toggleDemoPlan = useCallback(() => {
-    updateSubscription((prev) => ({
-      ...prev,
-      plan: prev.plan === 'pro' ? 'free' : 'pro',
-      billingCycle: prev.plan === 'pro' ? null : 'yearly',
-      trialEndsAt: null,
-    }));
+    updateSubscription((prev) => {
+      const currentlyPaid = prev.tier !== 'free' || prev.plan === 'pro';
+      if (currentlyPaid) {
+        return {
+          ...prev,
+          plan: 'free',
+          tier: 'free',
+          unlockedTiers: ['free'],
+          activeThemeTier: 'free',
+          billingCycle: null,
+          trialEndsAt: null,
+        };
+      }
+      return {
+        ...prev,
+        plan: 'pro',
+        tier: 'tactician',
+        unlockedTiers: ['free', 'tactician'],
+        activeThemeTier: 'tactician',
+        billingCycle: 'yearly',
+        trialEndsAt: null,
+      };
+    });
   }, [updateSubscription]);
 
   return React.createElement(
     EntitlementsContext.Provider,
     {
       value: {
+        tier,
+        unlockedTiers,
+        activeThemeTier,
+        setActiveThemeTier,
+        redeemCode: redeemSubscriptionCode,
+        redeemedCodes,
+        hasTier,
+        tierConfig,
+        maxRoadwayZone: tierConfig.maxRoadwayZone,
+        unlockedBoardThemes: tierConfig.boardThemeIds,
+        botUnlockCount: tierConfig.botUnlockCount,
+        dailyReviewLimit,
+        dailyPuzzleLimit,
+        hintsPerGameLimit,
         isPro,
         canUseFeature,
         remainingDailyReviews,

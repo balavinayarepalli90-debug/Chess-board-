@@ -1,22 +1,23 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Chess, Move } from 'chess.js';
 import {
-  Bot,
   FlipVertical,
   Flag,
   Lightbulb,
   RotateCcw,
-  ShieldAlert,
-  Radar,
-  Lock,
-  SearchCheck,
-  Eye,
-  EyeOff,
-  CheckSquare,
   Plus,
   Copy,
   Check,
   Upload,
+  ChevronsLeft,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsRight,
+  SlidersHorizontal,
+  MessageSquare,
+  SearchCheck,
+  Users,
+  X,
 } from 'lucide-react';
 import {
   BoardArrow,
@@ -33,6 +34,13 @@ import { useChessStore } from '../../storage/store';
 import { useEntitlements } from '../../billing/useEntitlements';
 import { Chessboard, PremoveSpec } from '../board/Chessboard';
 import { EvalBar } from '../board/EvalBar';
+import { PlayerBar } from '../board/PlayerBar';
+import { BotAvatar, BotMood } from '../bots/BotAvatar';
+import {
+  getBotQuickReplyResponse,
+  pickDialogueLine,
+  QUICK_REPLIES,
+} from '../../config/botDialogue';
 import { BotSelectorModal } from './BotSelectorModal';
 import { chooseBotMove } from '../../engine/botEngine';
 import { getCoachEngine } from '../../engine/StockfishClient';
@@ -43,7 +51,7 @@ import {
   findUndefendedAttackedSquares,
   uciToSan,
 } from '../../coach/explainer';
-import { computeOpeningMeter } from '../../coach/openingMeter';
+import { computeMaterialFromFen } from '../../utils/material';
 import { soundEngine } from '../../audio/sound';
 
 interface PlayBotsViewProps {
@@ -68,6 +76,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
 
   const [evalCp, setEvalCp] = useState(20);
   const [evalMate, setEvalMate] = useState<number | null>(null);
+  const [showEvalBar, setShowEvalBar] = useState(true);
   const [botThinking, setBotThinking] = useState(false);
   const [coachArrows, setCoachArrows] = useState<BoardArrow[]>([]);
   const [hintSquare, setHintSquare] = useState<string | null>(null);
@@ -75,15 +84,20 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
   const [hintsUsed, setHintsUsed] = useState(0);
   const [cachedBestUci, setCachedBestUci] = useState('');
 
+  // Bot live personality dialogue & mood
+  const [botLine, setBotLine] = useState<string>(() => pickDialogueLine(BOT_PROFILES[1].id, 'greeting'));
+  const [botMood, setBotMood] = useState<BotMood>('neutral');
+
+  // Mobile collapsible move/chat strip
+  const [mobileStripOpen, setMobileStripOpen] = useState(true);
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+
   // Blunder Guard pending prompt
   const [blunderGuardPrompt, setBlunderGuardPrompt] = useState<{
     message: string;
     bestSan: string;
     bestUci: string;
   } | null>(null);
-
-  // Checks, Captures, Threats pre-move checklist state
-  const [cctChecks, setCctChecks] = useState({ checks: false, captures: false, threats: false });
 
   // 2-step resign confirmation
   const [confirmResign, setConfirmResign] = useState(false);
@@ -97,19 +111,20 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
     savedGame: StoredGame;
   } | null>(null);
 
-  // Viewing older ply via keyboard arrows
+  // Viewing older ply via click or keyboard arrows
   const [viewPly, setViewPly] = useState<number | null>(null);
 
-  // Trainer FEN / PGN Import & Export
-  const [ioOpen, setIoOpen] = useState(false);
+  // Coach Aids & FEN/PGN drawer
+  const [toolsDrawerOpen, setToolsDrawerOpen] = useState(false);
   const [ioInput, setIoInput] = useState('');
   const [ioError, setIoError] = useState<string | null>(null);
   const [copiedIo, setCopiedIo] = useState<'fen' | 'pgn' | null>(null);
 
+  const moveListEndRef = useRef<HTMLDivElement>(null);
+
   const aids = store.profile.trainingAids;
   const coachMode = aids.coachMode;
   const dangerRadarActive = coachMode && isPro && aids.dangerRadar;
-  const openingMeterActive = coachMode && isPro && aids.openingMeter;
 
   const displayedFen = useMemo(() => {
     if (viewPly === null || viewPly === history.length) return fen;
@@ -120,6 +135,15 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
     return temp.fen();
   }, [viewPly, history, fen]);
 
+  const displayedLastMove = useMemo(() => {
+    if (viewPly === null || viewPly === history.length) return lastMove;
+    if (viewPly === 0) return null;
+    const m = history[viewPly - 1];
+    return m ? { from: m.from, to: m.to } : null;
+  }, [viewPly, history, lastMove]);
+
+  const material = useMemo(() => computeMaterialFromFen(displayedFen), [displayedFen]);
+
   const turn = useMemo(() => {
     try {
       return new Chess(fen).turn();
@@ -128,7 +152,6 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
     }
   }, [fen]);
 
-  // Danger Radar squares (Pro)
   const dangerSquares = useMemo(() => {
     if (!dangerRadarActive || gameOver || viewPly !== null) return [];
     return findUndefendedAttackedSquares(fen, playerColor);
@@ -139,18 +162,19 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
     return findFreeOpponentPieces(fen, playerColor);
   }, [dangerRadarActive, gameOver, viewPly, selectedBot.elo, fen, playerColor]);
 
-  // Opening Principles Meter (Pro, moves 1-10)
-  const openingMeter = useMemo(() => {
-    if (!openingMeterActive || history.length > 20) return null;
-    return computeOpeningMeter(chessRef.current.pgn(), playerColor);
-  }, [openingMeterActive, history.length, playerColor, fen]);
-
   const latestPlayerAnnotation = useMemo(() => {
     for (let i = annotations.length - 1; i >= 0; i--) {
       if (annotations[i].color === playerColor) return annotations[i];
     }
     return null;
   }, [annotations, playerColor]);
+
+  // Auto-scroll move list when live
+  useEffect(() => {
+    if (viewPly === null) {
+      moveListEndRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [history.length, viewPly]);
 
   const finishGame = useCallback(
     (result: 'win' | 'loss' | 'draw', headline: string, termination: string) => {
@@ -175,6 +199,13 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
         completeWarmupStep('coachGame');
       }
       setGameOver({ result, headline, termination, savedGame: stored });
+      setBotLine(
+        pickDialogueLine(
+          selectedBot.id,
+          result === 'win' ? 'loss' : result === 'loss' ? 'win' : 'draw'
+        )
+      );
+      setBotMood(result === 'loss' ? 'happy' : result === 'win' ? 'surprised' : 'neutral');
       setBotThinking(false);
       setPremove(null);
       setBlunderGuardPrompt(null);
@@ -211,9 +242,9 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
     const c = chessRef.current;
     if (c.isGameOver() || c.turn() === playerColor) return;
     setBotThinking(true);
+    setBotMood('thinking');
     const currentFen = c.fen();
     const uci = await chooseBotMove(currentFen, selectedBot);
-    // Ensure board didn't reset while bot was thinking
     if (chessRef.current.fen() !== currentFen || chessRef.current.isGameOver()) {
       setBotThinking(false);
       return;
@@ -236,7 +267,16 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
         setLastMove({ from: m.from, to: m.to });
         setViewPly(null);
 
-        // Refresh background eval for next player move
+        if (chessRef.current.inCheck()) {
+          setBotLine(pickDialogueLine(selectedBot.id, 'check'));
+          setBotMood('focused');
+        } else if (m.captured) {
+          setBotLine(pickDialogueLine(selectedBot.id, 'capture'));
+          setBotMood('happy');
+        } else {
+          setBotMood('neutral');
+        }
+
         if (!checkEnd()) {
           getCoachEngine()
             .search(chessRef.current.fen(), { depth: 9, multiPv: 1 })
@@ -275,7 +315,8 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
       setConfirmResign(false);
       setGameOver(null);
       setViewPly(null);
-      setCctChecks({ checks: false, captures: false, threats: false });
+      setBotLine(pickDialogueLine(bot.id, 'greeting'));
+      setBotMood('neutral');
     },
     [selectedBot, playerColor]
   );
@@ -326,11 +367,9 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
       setCoachArrows([]);
       setHintSquare(null);
       setHintStep(0);
-      setCctChecks({ checks: false, captures: false, threats: false });
 
       if (checkEnd()) return true;
 
-      // Evaluate player move in background Coach Worker
       let afterCp = prevCp;
       let afterMate: number | null = null;
       let resolvedBestBefore = bestBefore;
@@ -399,12 +438,20 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
 
       setAnnotations((prev) => [...prev, ann]);
 
+      // Bot reacts to notable moves
+      if (grade === 'blunder' || grade === 'mistake') {
+        setBotLine(pickDialogueLine(selectedBot.id, grade));
+        setBotMood('happy');
+      } else if (grade === 'brilliant' || grade === 'great') {
+        setBotLine(pickDialogueLine(selectedBot.id, grade));
+        setBotMood('surprised');
+      }
+
       if (coachMode) {
         if (grade === 'brilliant') soundEngine.play('brilliant');
         else if (grade === 'blunder') soundEngine.play('blunder');
       }
 
-      // Blunder Guard pause (Free feature when Coach Mode & Blunder Guard are ON)
       if (coachMode && aids.blunderGuard && grade === 'blunder') {
         setBlunderGuardPrompt({
           message: explained.explanation,
@@ -414,7 +461,6 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
         return true;
       }
 
-      // Proceed to bot move
       triggerBotTurn();
       return true;
     },
@@ -429,6 +475,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
       evalMate,
       cachedBestUci,
       checkEnd,
+      selectedBot.id,
       coachMode,
       aids.blunderGuard,
       triggerBotTurn,
@@ -492,14 +539,12 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
     if (!best || best.length < 4) return;
 
     if (hintStep === 0) {
-      // Step 1: Nudge which piece to move
       setHintSquare(best.slice(0, 2));
       setHintStep(1);
       setHintsUsed((n) => n + 1);
     } else {
-      // Step 2: Reveal arrow to exact target square
       setHintSquare(best.slice(0, 2));
-      setCoachArrows([{ from: best.slice(0, 2), to: best.slice(2, 4), color: '#38BDF8' }]);
+      setCoachArrows([{ from: best.slice(0, 2), to: best.slice(2, 4), color: 'rgba(200, 155, 84, 0.9)' }]);
       setHintStep(2);
     }
   }, [
@@ -516,25 +561,45 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
     fen,
   ]);
 
-  // Keyboard shortcuts
+  const stepFirst = useCallback(() => {
+    if (history.length > 0) setViewPly(0);
+  }, [history.length]);
+
+  const stepPrev = useCallback(() => {
+    setViewPly((p) => {
+      const cur = p ?? history.length;
+      return Math.max(0, cur - 1);
+    });
+  }, [history.length]);
+
+  const stepNext = useCallback(() => {
+    setViewPly((p) => {
+      if (p === null) return null;
+      const next = p + 1;
+      return next >= history.length ? null : next;
+    });
+  }, [history.length]);
+
+  const stepLast = useCallback(() => {
+    setViewPly(null);
+  }, []);
+
+  // Keyboard navigation (Left/Right/Up/Down arrows, F flip, H hint)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'ArrowLeft') {
-        setViewPly((p) => {
-          const cur = p ?? history.length;
-          return Math.max(0, cur - 1);
-        });
+        e.preventDefault();
+        stepPrev();
       } else if (e.key === 'ArrowRight') {
-        setViewPly((p) => {
-          if (p === null) return null;
-          const next = p + 1;
-          return next >= history.length ? null : next;
-        });
+        e.preventDefault();
+        stepNext();
       } else if (e.key === 'ArrowUp') {
-        setViewPly(0);
+        e.preventDefault();
+        stepFirst();
       } else if (e.key === 'ArrowDown') {
-        setViewPly(null);
+        e.preventDefault();
+        stepLast();
       } else if (e.key.toLowerCase() === 'f') {
         setOrientation((o) => (o === 'w' ? 'b' : 'w'));
       } else if (e.key.toLowerCase() === 'h') {
@@ -543,10 +608,13 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [history.length, handleHint]);
+  }, [stepFirst, stepPrev, stepNext, stepLast, handleHint]);
 
   const handleResign = () => {
-    if (gameOver) return;
+    if (gameOver) {
+      startNewGame();
+      return;
+    }
     if (!confirmResign) {
       setConfirmResign(true);
       if (resignTimerRef.current) window.clearTimeout(resignTimerRef.current);
@@ -556,165 +624,368 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
     finishGame('loss', `You resigned against ${selectedBot.name}`, 'Resignation');
   };
 
-  const activeBadge =
-    coachMode && viewPly === null && latestPlayerAnnotation && lastMove?.to === latestPlayerAnnotation.to
-      ? { square: latestPlayerAnnotation.to, grade: latestPlayerAnnotation.grade }
-      : null;
+  const handleCopyText = (kind: 'fen' | 'pgn') => {
+    const text = kind === 'fen' ? chessRef.current.fen() : chessRef.current.pgn() || '';
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedIo(kind);
+    setTimeout(() => setCopiedIo(null), 1500);
+  };
+
+  const handleLoadPosition = () => {
+    const raw = ioInput.trim();
+    if (!raw) return;
+    setIoError(null);
+    const loader = new Chess();
+    let loaded = false;
+    try {
+      loader.load(raw);
+      loaded = true;
+    } catch {
+      try {
+        loader.loadPgn(raw);
+        loaded = true;
+      } catch {
+        loaded = false;
+      }
+    }
+    if (!loaded) {
+      setIoError('Invalid FEN or PGN.');
+      return;
+    }
+    getCoachEngine().stop();
+    chessRef.current = loader;
+    const hist = loader.history({ verbose: true });
+    const last = hist[hist.length - 1];
+    setFen(loader.fen());
+    setHistory(hist);
+    setAnnotations([]);
+    setLastMove(last ? { from: last.from, to: last.to } : null);
+    setPremove(null);
+    setCoachArrows([]);
+    setHintSquare(null);
+    setHintStep(0);
+    setBlunderGuardPrompt(null);
+    setGameOver(null);
+    setViewPly(null);
+    setIoInput('');
+    setToolsDrawerOpen(false);
+  };
+
+  const activePly = viewPly ?? history.length;
+
+  // Group moves into pairs for 2-column algebraic grid
+  const movePairs = useMemo(() => {
+    const pairs: Array<{
+      num: number;
+      white?: { san: string; ply: number };
+      black?: { san: string; ply: number };
+    }> = [];
+    for (let i = 0; i < history.length; i += 2) {
+      pairs.push({
+        num: i / 2 + 1,
+        white: { san: history[i].san, ply: i + 1 },
+        black: history[i + 1] ? { san: history[i + 1].san, ply: i + 2 } : undefined,
+      });
+    }
+    return pairs;
+  }, [history]);
+
+  // Top bar vs Bottom bar based on board orientation
+  const botIsTop = orientation === playerColor;
+  const botColor: PieceColor = playerColor === 'w' ? 'b' : 'w';
+
+  const botBar = (
+    <PlayerBar
+      name={selectedBot.name}
+      elo={selectedBot.elo}
+      subtitle={selectedBot.tagline}
+      botId={selectedBot.id}
+      botMood={botMood}
+      isActiveTurn={!gameOver && turn === botColor}
+      thinking={botThinking}
+      capturedPieces={botColor === 'w' ? material.capturedByWhite : material.capturedByBlack}
+      capturedPieceColor={playerColor}
+      materialAdvantage={botColor === 'w' ? material.whiteAdvantage : material.blackAdvantage}
+      rightSlot={
+        <button
+          type="button"
+          onClick={() => setMobileChatOpen((v) => !v)}
+          className="min-[960px]:hidden p-1.5 rounded-[4px] bg-[#161412] border border-[#2B2723] text-[#C89B54] cursor-pointer"
+          aria-label="Toggle bot dialogue"
+        >
+          <MessageSquare className="w-3.5 h-3.5" />
+        </button>
+      }
+    />
+  );
+
+  const playerBar = (
+    <PlayerBar
+      name={store.profile.displayName}
+      elo={store.profile.estimatedElo}
+      isActiveTurn={!gameOver && turn === playerColor}
+      capturedPieces={playerColor === 'w' ? material.capturedByWhite : material.capturedByBlack}
+      capturedPieceColor={botColor}
+      materialAdvantage={playerColor === 'w' ? material.whiteAdvantage : material.blackAdvantage}
+    />
+  );
 
   return (
-    <div className="h-full w-full max-w-[1320px] mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)_360px] gap-4 items-start">
-      {/* Left Eval Bar (Visible in Coach Mode) */}
-      <div className="hidden lg:flex h-[600px] pt-11 pb-11">
-        {coachMode ? (
-          <EvalBar cp={evalCp} mate={evalMate} orientation={orientation} />
-        ) : (
-          <div className="w-7" />
-        )}
+    <div className="w-full h-[calc(100dvh-48px-64px-env(safe-area-inset-bottom,0px))] min-[960px]:h-dvh flex flex-col min-[960px]:flex-row overflow-hidden bg-[#121110]">
+      {/* LEFT / CENTER: Zero-Scroll Board Stage */}
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col items-center justify-between min-[960px]:justify-center px-2.5 py-1.5 min-[960px]:p-4 overflow-hidden">
+        {/* Mobile-only collapsible horizontal move strip + optional bot dialogue popover (never under top header) */}
+        <div className="min-[960px]:hidden w-full max-w-[540px] shrink-0 space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileStripOpen((v) => !v)}
+              className="text-[11px] font-mono-tabular text-[#A39A8E] hover:text-[#EFEAE0] cursor-pointer"
+            >
+              {mobileStripOpen ? 'Hide moves' : `Moves (${history.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setBotModalOpen(true)}
+              className="text-[11px] font-medium text-[#C89B54] cursor-pointer"
+            >
+              Change bot
+            </button>
+          </div>
+
+          {mobileStripOpen && (
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 text-[11px] font-mono-tabular">
+              {history.length === 0 ? (
+                <span className="text-[#756D63] italic truncate">{botLine}</span>
+              ) : (
+                history.map((m, idx) => {
+                  const ply = idx + 1;
+                  const active = activePly === ply;
+                  return (
+                    <button
+                      key={ply}
+                      type="button"
+                      onClick={() => setViewPly(ply === history.length ? null : ply)}
+                      className={`px-1.5 py-0.5 rounded-[3px] shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-[#C89B54] text-[#121110] font-semibold'
+                          : 'bg-[#1A1816] text-[#A39A8E] border border-[#2B2723]'
+                      }`}
+                    >
+                      {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}.` : ''}
+                      {m.san}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {mobileChatOpen && (
+            <div className="p-2 rounded-[4px] bg-[#1A1816] border border-[#2B2723] space-y-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs text-[#EFEAE0] line-clamp-2">{botLine}</p>
+                <button
+                  type="button"
+                  onClick={() => setMobileChatOpen(false)}
+                  className="text-[#756D63] hover:text-[#EFEAE0] shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {QUICK_REPLIES.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => {
+                      setBotLine(getBotQuickReplyResponse(selectedBot.id, chip));
+                      setBotMood('happy');
+                    }}
+                    className="px-2 py-0.5 rounded-[3px] bg-[#24201C] border border-[#2B2723] text-[10px] text-[#EFEAE0] whitespace-nowrap cursor-pointer"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Dynamic Square Board Stack — fits inside viewport with ZERO vertical scroll */}
+        <div
+          className="flex flex-col items-stretch justify-center gap-1.5 shrink-0"
+          style={{
+            width: showEvalBar
+              ? 'min(100%, calc(min(100vw - 20px, 100dvh - 150px)))'
+              : 'min(100%, calc(100dvh - 150px))',
+            maxWidth: 'min(100%, calc(100dvh - 150px))',
+          }}
+        >
+          {/* Top Bar */}
+          {botIsTop ? botBar : playerBar}
+
+          {/* Board + Razor-thin 12px Flush Eval Bar */}
+          <div className="flex items-stretch w-full">
+            {showEvalBar && (
+              <EvalBar cp={evalCp} mate={evalMate} orientation={orientation} slim />
+            )}
+            <div
+              className="flex-1 min-w-0"
+              style={{
+                maxHeight: 'min(calc(100vw - 32px), calc(100dvh - 255px))',
+              }}
+            >
+              <Chessboard
+                fen={displayedFen}
+                orientation={orientation}
+                themeId={store.profile.boardTheme}
+                interactive={!gameOver && viewPly === null}
+                allowedColors={[playerColor]}
+                autoQueen={store.profile.autoQueen}
+                lastMove={displayedLastMove}
+                arrows={viewPly === null ? coachArrows : []}
+                dangerSquares={dangerSquares}
+                hangingEnemySquares={hangingEnemySquares}
+                hintSquare={viewPly === null ? hintSquare : null}
+                allowPremove={!gameOver && !blunderGuardPrompt}
+                premove={premove}
+                onPremoveChange={setPremove}
+                onMove={handlePlayerMove}
+                flushLeft={showEvalBar}
+              />
+            </div>
+          </div>
+
+          {/* Bottom Bar */}
+          {botIsTop ? playerBar : botBar}
+        </div>
+
+        {/* Mobile-only Single Compact Horizontal Control Bar (fits above bottom nav) */}
+        <div className="min-[960px]:hidden w-full max-w-[540px] grid grid-cols-6 gap-1 shrink-0 pt-1">
+          <button
+            type="button"
+            onClick={stepPrev}
+            disabled={activePly === 0}
+            className="py-1.5 rounded-[4px] bg-[#1A1816] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#A39A8E] disabled:opacity-35 cursor-pointer"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+            <span>Prev</span>
+          </button>
+          <button
+            type="button"
+            onClick={stepNext}
+            disabled={viewPly === null}
+            className="py-1.5 rounded-[4px] bg-[#1A1816] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#A39A8E] disabled:opacity-35 cursor-pointer"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+            <span>Next</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleHint}
+            disabled={!coachMode || Boolean(gameOver) || turn !== playerColor}
+            className="py-1.5 rounded-[4px] bg-[#1A1816] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#C89B54] disabled:opacity-35 cursor-pointer"
+          >
+            <Lightbulb className="w-3.5 h-3.5" />
+            <span>Hint</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleTakeback}
+            disabled={Boolean(gameOver) || history.length === 0}
+            className="py-1.5 rounded-[4px] bg-[#1A1816] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Undo</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
+            className="py-1.5 rounded-[4px] bg-[#1A1816] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#EFEAE0] cursor-pointer"
+          >
+            <FlipVertical className="w-3.5 h-3.5" />
+            <span>Flip</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleResign}
+            className={`py-1.5 rounded-[4px] border flex flex-col items-center justify-center text-[10px] cursor-pointer ${
+              gameOver
+                ? 'bg-[#C89B54] border-[#C89B54] text-[#121110] font-semibold'
+                : confirmResign
+                ? 'bg-[#B54B3C] border-[#B54B3C] text-[#EFEAE0] font-semibold'
+                : 'bg-[#1A1816] border-[#2B2723] text-[#EFEAE0]'
+            }`}
+          >
+            {gameOver ? <Plus className="w-3.5 h-3.5" /> : <Flag className="w-3.5 h-3.5" />}
+            <span>{gameOver ? 'New' : confirmResign ? 'Sure?' : 'Resign'}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Center Stage: Bot Banner + Board + Player Banner */}
-      <div className="flex flex-col items-center w-full">
-        <div className="w-full max-w-[600px] flex flex-col gap-2">
-          {/* Bot Opponent Banner */}
-          <div className="flex items-center justify-between px-3 py-2 rounded-md bg-[#182028] border border-[#26323F]">
+      {/* RIGHT RAIL (Desktop >= 960px): 360px fixed, #161412, 1px #2B2723 left border */}
+      <aside className="hidden min-[960px]:flex flex-col w-[360px] shrink-0 h-dvh bg-[#161412] border-l border-[#2B2723]">
+        {/* 1. Compact Bot Commentary / Match Header */}
+        <div className="p-3.5 border-b border-[#2B2723] space-y-2.5 shrink-0">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded bg-[#1F2933] border border-[#26323F] flex items-center justify-center text-[#4ADE80]">
-                <Bot className="w-4 h-4" />
-              </div>
+              <BotAvatar botId={selectedBot.id} mood={botMood} size={34} />
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-[#F1F5F9] truncate">
-                    {selectedBot.name}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-[#0F1419] border border-[#26323F] font-mono-tabular text-[11px] font-semibold text-[#4ADE80]">
-                    {selectedBot.elo === 2000 ? '2000+' : selectedBot.elo} Elo
-                  </span>
+                <div className="text-xs font-semibold text-[#EFEAE0] truncate">
+                  {selectedBot.name}{' '}
+                  <span className="font-mono-tabular text-[#C89B54]">{selectedBot.elo}</span>
                 </div>
-                <div className="text-[11px] text-[#94A3B8]">
-                  {botThinking ? 'Thinking...' : selectedBot.tagline}
-                </div>
+                <div className="text-[11px] text-[#756D63] truncate">{selectedBot.tagline}</div>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setBotModalOpen(true)}
-              className="px-2.5 py-1.5 rounded text-xs font-medium bg-[#1F2933] hover:bg-[#26323F] border border-[#26323F] text-[#F1F5F9] cursor-pointer"
+              className="px-2.5 py-1 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] text-[11px] font-medium text-[#EFEAE0] whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
             >
-              Change Bot
+              <Users className="w-3 h-3 text-[#C89B54]" />
+              Change bot
             </button>
           </div>
 
-          {/* Interactive Board */}
-          <Chessboard
-            fen={displayedFen}
-            orientation={orientation}
-            themeId={store.profile.boardTheme}
-            interactive={!gameOver && !blunderGuardPrompt && viewPly === null}
-            allowedColors={[playerColor]}
-            autoQueen={store.profile.autoQueen}
-            lastMove={viewPly === null ? lastMove : null}
-            moveBadge={activeBadge}
-            arrows={coachMode ? coachArrows : []}
-            dangerSquares={dangerSquares}
-            hangingEnemySquares={hangingEnemySquares}
-            hintSquare={coachMode ? hintSquare : null}
-            allowPremove={true}
-            premove={premove}
-            onPremoveChange={setPremove}
-            onMove={(from, to, promo) => {
-              handlePlayerMove(from, to, promo);
-            }}
-          />
+          {/* 2-line max height bot dialogue */}
+          <p className="text-xs text-[#EFEAE0]/90 bg-[#1A1816] border border-[#2B2723] rounded-[4px] px-2.5 py-2 leading-snug line-clamp-2 min-h-[46px]">
+            “{botLine}”
+          </p>
 
-          {/* Player Banner */}
-          <div className="flex items-center justify-between px-3 py-2 rounded-md bg-[#182028] border border-[#26323F]">
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded bg-[#1F2933] border border-[#26323F] flex items-center justify-center text-xs font-semibold text-[#F1F5F9]">
-                {playerColor === 'w' ? 'W' : 'B'}
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-[#F1F5F9]">
-                    {store.profile.displayName}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-[#0F1419] border border-[#26323F] font-mono-tabular text-[11px] text-[#94A3B8]">
-                    {store.profile.estimatedElo} Elo
-                  </span>
-                </div>
-                <div className="text-[11px] text-[#94A3B8]">
-                  {viewPly !== null
-                    ? `Viewing move ${Math.ceil(viewPly / 2)} (press Down arrow for live)`
-                    : gameOver
-                    ? gameOver.termination
-                    : turn === playerColor
-                    ? 'Your turn'
-                    : `${selectedBot.name}'s turn`}
-                </div>
-              </div>
-            </div>
-
-            {gameOver && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onReviewGame(gameOver.savedGame)}
-                  className="px-3 py-1.5 rounded text-xs font-semibold bg-[#4ADE80] hover:bg-[#3FCF74] text-[#0F1419] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <SearchCheck className="w-3.5 h-3.5" />
-                  Review Match
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startNewGame()}
-                  className="px-2.5 py-1.5 rounded text-xs font-medium bg-[#1F2933] hover:bg-[#26323F] border border-[#26323F] text-[#F1F5F9] cursor-pointer"
-                >
-                  Rematch
-                </button>
-              </div>
-            )}
+          {/* Quick-reply chips */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {QUICK_REPLIES.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => {
+                  setBotLine(getBotQuickReplyResponse(selectedBot.id, chip));
+                  setBotMood('happy');
+                }}
+                className="px-2 py-0.5 rounded-[3px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] text-[11px] text-[#A39A8E] hover:text-[#EFEAE0] transition-colors cursor-pointer"
+              >
+                {chip}
+              </button>
+            ))}
           </div>
         </div>
-      </div>
 
-      {/* Right Coach & Controls Panel (~360px) */}
-      <aside
-        aria-label="Live Coach and controls"
-        className="w-full bg-[#182028] border border-[#26323F] rounded-md flex flex-col overflow-hidden"
-      >
-        {/* Coach Mode vs Focus Mode Header */}
-        <div className="px-3 py-2.5 border-b border-[#26323F] flex items-center justify-between">
-          <span className="text-xs font-semibold text-[#F1F5F9]">
-            {coachMode ? 'Live Coach' : 'Focus Mode'}
-          </span>
-          <button
-            type="button"
-            onClick={() => updateTrainingAids({ coachMode: !coachMode })}
-            className={`px-2.5 py-1 rounded text-[11px] font-medium border flex items-center gap-1.5 cursor-pointer ${
-              coachMode
-                ? 'bg-[#4ADE80]/15 text-[#4ADE80] border-[#4ADE80]/40'
-                : 'bg-[#0F1419] text-[#94A3B8] border-[#26323F]'
-            }`}
-          >
-            {coachMode ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-            {coachMode ? 'Coach ON' : 'Focus Mode'}
-          </button>
-        </div>
-
-        {/* Blunder Guard Pause Box */}
+        {/* Contextual Coach Alert / Blunder Guard / Game Over Banner */}
         {blunderGuardPrompt && (
-          <div className="p-3 bg-[#E53935]/10 border-b border-[#E53935]/40 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#FCA5A5]">
-              <ShieldAlert className="w-4 h-4 text-[#E53935]" />
+          <div className="px-3.5 py-2.5 bg-[#B54B3C]/15 border-b border-[#B54B3C]/50 space-y-2 shrink-0">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#EFEAE0]">
               Blunder Guard
             </div>
-            <p className="text-xs text-[#F1F5F9] leading-relaxed">{blunderGuardPrompt.message}</p>
-            <div className="flex gap-2">
+            <p className="text-xs text-[#EFEAE0]/90 leading-snug">{blunderGuardPrompt.message}</p>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleTakeback}
-                className="flex-1 py-1.5 rounded text-xs font-semibold bg-[#4ADE80] hover:bg-[#3FCF74] text-[#0F1419] cursor-pointer"
+                className="px-2.5 py-1 rounded-[4px] bg-[#C89B54] text-[#121110] text-xs font-semibold cursor-pointer"
               >
-                Take Back
+                Take back
               </button>
               <button
                 type="button"
@@ -722,444 +993,321 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
                   setBlunderGuardPrompt(null);
                   triggerBotTurn();
                 }}
-                className="flex-1 py-1.5 rounded text-xs font-medium bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#CBD5E1] cursor-pointer"
+                className="px-2.5 py-1 rounded-[4px] bg-[#1A1816] border border-[#2B2723] text-xs text-[#A39A8E] cursor-pointer"
               >
-                Play Anyway
+                Keep move
               </button>
             </div>
           </div>
         )}
 
-        {/* Live Coach Feedback Card */}
-        {coachMode ? (
-          <div className="p-3 border-b border-[#26323F] space-y-2">
-            {latestPlayerAnnotation ? (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="px-2 py-0.5 rounded text-[11px] font-bold text-white"
-                      style={{ backgroundColor: GRADE_META[latestPlayerAnnotation.grade].color }}
-                    >
-                      {GRADE_META[latestPlayerAnnotation.grade].symbol}{' '}
-                      {GRADE_META[latestPlayerAnnotation.grade].label}
-                    </span>
-                    <span className="font-mono-tabular text-xs font-semibold text-[#F1F5F9]">
-                      {latestPlayerAnnotation.moveNumber}. {latestPlayerAnnotation.san}
-                    </span>
-                  </div>
-                  {latestPlayerAnnotation.bestMoveUci.length >= 4 &&
-                    latestPlayerAnnotation.grade !== 'best' &&
-                    latestPlayerAnnotation.grade !== 'brilliant' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const u = latestPlayerAnnotation.bestMoveUci;
-                          setCoachArrows([{ from: u.slice(0, 2), to: u.slice(2, 4), color: '#4ADE80' }]);
-                        }}
-                        className="text-[11px] text-[#4ADE80] hover:underline cursor-pointer"
-                      >
-                        Show Best ({latestPlayerAnnotation.bestMoveSan})
-                      </button>
-                    )}
-                </div>
-                <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                  {latestPlayerAnnotation.explanation}
-                </p>
-              </>
-            ) : (
-              <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Play your first move against {selectedBot.name}. Every move is graded in plain English
-                with blunder protection.
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className="p-3 border-b border-[#26323F] text-xs text-[#94A3B8]">
-            Focus Mode hides live grades, eval bar, and hints during play. Review the full report when
-            the game finishes.
-          </div>
-        )}
-
-        {/* Opening Principles Meter (Pro, Moves 1-10) */}
-        {openingMeter && (
-          <div className="px-3 py-2 border-b border-[#26323F] bg-[#0F1419]/50 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-[#94A3B8] font-medium">Opening Principles (Moves 1–10)</span>
-              <span className="font-mono-tabular text-[#4ADE80] font-semibold">
-                {openingMeter.score}/3
+        {gameOver && (
+          <div className="px-3.5 py-3 bg-[#1A1816] border-b border-[#C89B54]/40 space-y-2 shrink-0">
+            <div className="flex items-center justify-between">
+              <span className="font-serif-editorial text-sm font-semibold text-[#EFEAE0]">
+                {gameOver.headline}
+              </span>
+              <span className="text-[11px] font-mono-tabular text-[#C89B54]">
+                {gameOver.termination}
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-              <div
-                className={`px-2 py-1 rounded border text-center ${
-                  openingMeter.centerControl
-                    ? 'bg-[#4ADE80]/15 border-[#4ADE80]/40 text-[#4ADE80]'
-                    : 'bg-[#0F1419] border-[#26323F] text-[#64748B]'
-                }`}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onReviewGame(gameOver.savedGame)}
+                className="flex-1 py-1.5 rounded-[4px] bg-[#C89B54] hover:bg-[#D4A963] text-[#121110] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                Center
-              </div>
-              <div
-                className={`px-2 py-1 rounded border text-center ${
-                  openingMeter.minorPiecesDeveloped >= 2
-                    ? 'bg-[#4ADE80]/15 border-[#4ADE80]/40 text-[#4ADE80]'
-                    : 'bg-[#0F1419] border-[#26323F] text-[#64748B]'
-                }`}
+                <SearchCheck className="w-3.5 h-3.5" />
+                Review &amp; Study Plan
+              </button>
+              <button
+                type="button"
+                onClick={() => startNewGame()}
+                className="px-3 py-1.5 rounded-[4px] bg-[#24201C] border border-[#2B2723] text-xs font-medium text-[#EFEAE0] cursor-pointer"
               >
-                Pieces ({openingMeter.minorPiecesDeveloped}/4)
-              </div>
-              <div
-                className={`px-2 py-1 rounded border text-center ${
-                  openingMeter.kingCastled
-                    ? 'bg-[#4ADE80]/15 border-[#4ADE80]/40 text-[#4ADE80]'
-                    : 'bg-[#0F1419] border-[#26323F] text-[#64748B]'
-                }`}
-              >
-                Castled
-              </div>
+                Rematch
+              </button>
             </div>
           </div>
         )}
 
-        {/* Training Aids Bar */}
-        {coachMode && (
-          <div className="p-3 border-b border-[#26323F] space-y-2">
-            <div className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-wider">
-              Training Aids
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => updateTrainingAids({ blunderGuard: !aids.blunderGuard })}
-                className={`px-2 py-1.5 rounded text-[11px] font-medium border flex items-center justify-between cursor-pointer ${
-                  aids.blunderGuard
-                    ? 'bg-[#4ADE80]/15 text-[#4ADE80] border-[#4ADE80]/40'
-                    : 'bg-[#0F1419] text-[#94A3B8] border-[#26323F]'
-                }`}
-              >
-                <span className="flex items-center gap-1">
-                  <ShieldAlert className="w-3 h-3" />
-                  Blunder Guard
-                </span>
-                <span>{aids.blunderGuard ? 'ON' : 'OFF'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (!isPro) {
-                    openUpgradeModal('danger_radar');
-                    return;
-                  }
-                  updateTrainingAids({ dangerRadar: !aids.dangerRadar });
-                }}
-                className={`px-2 py-1.5 rounded text-[11px] font-medium border flex items-center justify-between cursor-pointer ${
-                  dangerRadarActive
-                    ? 'bg-[#E53935]/15 text-[#FCA5A5] border-[#E53935]/40'
-                    : 'bg-[#0F1419] text-[#94A3B8] border-[#26323F]'
-                }`}
-              >
-                <span className="flex items-center gap-1">
-                  <Radar className="w-3 h-3" />
-                  Danger Radar
-                </span>
-                {!isPro ? (
-                  <Lock className="w-3 h-3 text-[#F59E0B]" />
-                ) : (
-                  <span>{aids.dangerRadar ? 'ON' : 'OFF'}</span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => updateTrainingAids({ cctChecklist: !aids.cctChecklist })}
-                className={`px-2 py-1.5 rounded text-[11px] font-medium border flex items-center justify-between cursor-pointer ${
-                  aids.cctChecklist
-                    ? 'bg-[#38BDF8]/15 text-[#38BDF8] border-[#38BDF8]/40'
-                    : 'bg-[#0F1419] text-[#94A3B8] border-[#26323F]'
-                }`}
-              >
-                <span className="flex items-center gap-1">
-                  <CheckSquare className="w-3 h-3" />
-                  CCT Scan
-                </span>
-                <span>{aids.cctChecklist ? 'ON' : 'OFF'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (!isPro) {
-                    openUpgradeModal('opening_meter');
-                    return;
-                  }
-                  updateTrainingAids({ openingMeter: !aids.openingMeter });
-                }}
-                className={`px-2 py-1.5 rounded text-[11px] font-medium border flex items-center justify-between cursor-pointer ${
-                  openingMeterActive
-                    ? 'bg-[#4ADE80]/15 text-[#4ADE80] border-[#4ADE80]/40'
-                    : 'bg-[#0F1419] text-[#94A3B8] border-[#26323F]'
-                }`}
-              >
-                <span>Opening Meter</span>
-                {!isPro ? (
-                  <Lock className="w-3 h-3 text-[#F59E0B]" />
-                ) : (
-                  <span>{aids.openingMeter ? 'ON' : 'OFF'}</span>
-                )}
-              </button>
-            </div>
-
-            {/* Pre-Move Checks, Captures, Threats Checklist */}
-            {aids.cctChecklist && (
-              <div className="pt-1 flex items-center gap-1.5">
-                {(['checks', 'captures', 'threats'] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setCctChecks((prev) => ({ ...prev, [k]: !prev[k] }))}
-                    className={`flex-1 py-1 rounded text-[11px] capitalize border cursor-pointer ${
-                      cctChecks[k]
-                        ? 'bg-[#38BDF8]/15 border-[#38BDF8]/50 text-[#38BDF8]'
-                        : 'bg-[#0F1419] border-[#26323F] text-[#94A3B8]'
-                    }`}
-                  >
-                    {k}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Move History */}
-        <div className="p-3 flex-1 min-h-[140px] max-h-[210px] overflow-y-auto border-b border-[#26323F]">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-medium text-[#94A3B8] uppercase tracking-wider">
-              Move List
+        {/* Latest Coach Move Note (compact 1-line) */}
+        {coachMode && latestPlayerAnnotation && !blunderGuardPrompt && !gameOver && (
+          <div className="px-3.5 py-2 border-b border-[#2B2723] bg-[#141210] flex items-center gap-2 text-xs shrink-0">
+            <span
+              className="px-1.5 py-0.5 rounded-[3px] font-mono-tabular text-[10px] font-bold text-[#121110] shrink-0"
+              style={{ backgroundColor: GRADE_META[latestPlayerAnnotation.grade].color }}
+            >
+              {latestPlayerAnnotation.san} {GRADE_META[latestPlayerAnnotation.grade].symbol}
             </span>
-            <span className="text-[10px] text-[#64748B]">Arrows: step • H: hint • F: flip</span>
+            <span className="text-[#A39A8E] truncate" title={latestPlayerAnnotation.explanation}>
+              {latestPlayerAnnotation.explanation}
+            </span>
           </div>
-          {history.length === 0 ? (
-            <div className="text-xs text-[#64748B]">Make a move to start.</div>
+        )}
+
+        {/* 2. Interactive 2-Column Algebraic Move List (scrollable middle) */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2">
+          {movePairs.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center px-4 text-xs text-[#756D63]">
+              <p>Make a move on the board to begin.</p>
+              <p className="mt-1 text-[11px]">
+                Use arrow keys to step through moves, or right-click to draw planning arrows.
+              </p>
+            </div>
           ) : (
-            <div className="grid grid-cols-[28px_1fr_1fr] gap-y-1 text-xs font-mono-tabular">
-              {Array.from({ length: Math.ceil(history.length / 2) }).map((_, i) => {
-                const wPly = i * 2 + 1;
-                const bPly = i * 2 + 2;
-                const wAnn = annotations.find((a) => a.ply === wPly);
-                const bAnn = annotations.find((a) => a.ply === bPly);
-                return (
-                  <React.Fragment key={i}>
-                    <span className="text-[#64748B]">{i + 1}.</span>
-                    <button
-                      type="button"
-                      onClick={() => setViewPly(wPly === history.length ? null : wPly)}
-                      className="text-left flex items-center gap-1.5 text-[#F1F5F9] hover:text-[#4ADE80] cursor-pointer"
-                    >
-                      <span>{history[i * 2]?.san ?? ''}</span>
-                      {coachMode && wAnn && (
-                        <span
-                          className="w-2 h-2 rounded-full inline-block"
-                          style={{ backgroundColor: GRADE_META[wAnn.grade].color }}
-                        />
-                      )}
-                    </button>
+            <div className="space-y-0.5 font-mono-tabular text-xs">
+              {movePairs.map((pair) => (
+                <div
+                  key={pair.num}
+                  className="grid grid-cols-[34px_1fr_1fr] items-center rounded-[3px] hover:bg-[#1A1816]/60"
+                >
+                  <span className="text-[11px] text-[#756D63] pl-1.5">{pair.num}.</span>
+                  {pair.white ? (
                     <button
                       type="button"
                       onClick={() =>
-                        history[i * 2 + 1] && setViewPly(bPly === history.length ? null : bPly)
+                        setViewPly(pair.white!.ply === history.length ? null : pair.white!.ply)
                       }
-                      className="text-left flex items-center gap-1.5 text-[#CBD5E1] hover:text-[#4ADE80] cursor-pointer"
+                      className={`text-left px-2 py-1 rounded-[3px] transition-colors cursor-pointer ${
+                        activePly === pair.white.ply
+                          ? 'bg-[#C89B54]/25 text-[#EFEAE0] font-semibold'
+                          : 'text-[#EFEAE0]/85 hover:bg-[#24201C]'
+                      }`}
                     >
-                      <span>{history[i * 2 + 1]?.san ?? ''}</span>
-                      {coachMode && bAnn && (
-                        <span
-                          className="w-2 h-2 rounded-full inline-block"
-                          style={{ backgroundColor: GRADE_META[bAnn.grade].color }}
-                        />
-                      )}
+                      {pair.white.san}
                     </button>
-                  </React.Fragment>
-                );
-              })}
+                  ) : (
+                    <span />
+                  )}
+                  {pair.black ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setViewPly(pair.black!.ply === history.length ? null : pair.black!.ply)
+                      }
+                      className={`text-left px-2 py-1 rounded-[3px] transition-colors cursor-pointer ${
+                        activePly === pair.black.ply
+                          ? 'bg-[#C89B54]/25 text-[#EFEAE0] font-semibold'
+                          : 'text-[#EFEAE0]/85 hover:bg-[#24201C]'
+                      }`}
+                    >
+                      {pair.black.san}
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                </div>
+              ))}
+              <div ref={moveListEndRef} />
             </div>
           )}
         </div>
 
-        {/* Action Footer */}
-        <div className="p-3 grid grid-cols-5 gap-1.5">
-          <button
-            type="button"
-            onClick={handleTakeback}
-            disabled={history.length === 0 || Boolean(gameOver) || botThinking}
-            className="py-2 rounded text-[11px] font-medium bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#F1F5F9] flex flex-col items-center justify-center gap-0.5 disabled:opacity-40 cursor-pointer"
-            title="Takeback"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Undo</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleHint}
-            disabled={!coachMode || Boolean(gameOver) || botThinking || turn !== playerColor}
-            className="py-2 rounded text-[11px] font-medium bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#38BDF8] flex flex-col items-center justify-center gap-0.5 disabled:opacity-40 cursor-pointer"
-            title={
-              isPro
-                ? '2-Step Smart Hint (Unlimited)'
-                : `Smart Hint (${Math.max(0, FREE_DAILY_LIMITS.hintsPerGame - hintsUsed)} left)`
-            }
-          >
-            <Lightbulb className="w-3.5 h-3.5" />
-            <span>
-              Hint{!isPro ? ` (${Math.max(0, FREE_DAILY_LIMITS.hintsPerGame - hintsUsed)})` : ''}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
-            className="py-2 rounded text-[11px] font-medium bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#F1F5F9] flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-            title="Flip board (F)"
-          >
-            <FlipVertical className="w-3.5 h-3.5" />
-            <span>Flip</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => startNewGame()}
-            className="py-2 rounded text-[11px] font-medium bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#F1F5F9] flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-            title="New game"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleResign}
-            disabled={Boolean(gameOver)}
-            className={`py-2 rounded text-[11px] font-medium border flex flex-col items-center justify-center gap-0.5 disabled:opacity-40 cursor-pointer ${
-              confirmResign
-                ? 'bg-[#E53935] text-white border-[#E53935]'
-                : 'bg-[#0F1419] hover:bg-[#1F2933] border-[#26323F] text-[#FCA5A5]'
-            }`}
-            title="Resign"
-          >
-            <Flag className="w-3.5 h-3.5" />
-            <span>{confirmResign ? 'Sure?' : 'Resign'}</span>
-          </button>
-        </div>
+        {/* Collapsible Coach Aids & FEN/PGN Drawer */}
+        {toolsDrawerOpen && (
+          <div className="px-3.5 py-3 border-t border-[#2B2723] bg-[#1A1816] space-y-2.5 text-xs shrink-0">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#A39A8E]">
+                Tools &amp; Position I/O
+              </span>
+              <button
+                type="button"
+                onClick={() => setToolsDrawerOpen(false)}
+                className="text-[#756D63] hover:text-[#EFEAE0] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowEvalBar((v) => !v)}
+                className={`px-2 py-1 rounded-[3px] border text-[11px] cursor-pointer ${
+                  showEvalBar
+                    ? 'bg-[#24201C] border-[#C89B54] text-[#EFEAE0]'
+                    : 'bg-[#121110] border-[#2B2723] text-[#A39A8E]'
+                }`}
+              >
+                Eval Bar
+              </button>
+              <button
+                type="button"
+                onClick={() => updateTrainingAids({ coachMode: !coachMode })}
+                className={`px-2 py-1 rounded-[3px] border text-[11px] cursor-pointer ${
+                  coachMode
+                    ? 'bg-[#24201C] border-[#C89B54] text-[#EFEAE0]'
+                    : 'bg-[#121110] border-[#2B2723] text-[#A39A8E]'
+                }`}
+              >
+                Live Coach
+              </button>
+              <button
+                type="button"
+                onClick={() => updateTrainingAids({ blunderGuard: !aids.blunderGuard })}
+                className={`px-2 py-1 rounded-[3px] border text-[11px] cursor-pointer ${
+                  aids.blunderGuard
+                    ? 'bg-[#24201C] border-[#C89B54] text-[#EFEAE0]'
+                    : 'bg-[#121110] border-[#2B2723] text-[#A39A8E]'
+                }`}
+              >
+                Blunder Guard
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleCopyText('fen')}
+                className="flex-1 py-1 rounded-[3px] bg-[#121110] border border-[#2B2723] text-[11px] text-[#A39A8E] hover:text-[#EFEAE0] inline-flex items-center justify-center gap-1 cursor-pointer"
+              >
+                {copiedIo === 'fen' ? <Check className="w-3 h-3 text-[#6F9E72]" /> : <Copy className="w-3 h-3" />}
+                Copy FEN
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCopyText('pgn')}
+                className="flex-1 py-1 rounded-[3px] bg-[#121110] border border-[#2B2723] text-[11px] text-[#A39A8E] hover:text-[#EFEAE0] inline-flex items-center justify-center gap-1 cursor-pointer"
+              >
+                {copiedIo === 'pgn' ? <Check className="w-3 h-3 text-[#6F9E72]" /> : <Copy className="w-3 h-3" />}
+                Copy PGN
+              </button>
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={ioInput}
+                onChange={(e) => setIoInput(e.target.value)}
+                placeholder="Paste FEN or PGN..."
+                className="flex-1 min-w-0 px-2 py-1 rounded-[3px] bg-[#121110] border border-[#2B2723] text-[11px] font-mono-tabular text-[#EFEAE0] placeholder:text-[#756D63]"
+              />
+              <button
+                type="button"
+                onClick={handleLoadPosition}
+                className="px-2.5 py-1 rounded-[3px] bg-[#C89B54] text-[#121110] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Upload className="w-3 h-3" />
+                Load
+              </button>
+            </div>
+            {ioError && <div className="text-[11px] text-[#B54B3C]">{ioError}</div>}
+          </div>
+        )}
 
-        {/* Trainer FEN / PGN Import & Export */}
-        <div className="px-3 pb-3 pt-1 border-t border-[#26323F] space-y-2">
-          <div className="flex items-center gap-1.5 pt-2">
+        {/* 3. Pinned Game Controls at Bottom */}
+        <div className="p-3 border-t border-[#2B2723] bg-[#141210] space-y-2 shrink-0">
+          {/* Move Steppers: First / Prev / Next / Last */}
+          <div className="grid grid-cols-5 gap-1.5">
             <button
               type="button"
-              onClick={() => {
-                navigator.clipboard.writeText(fen).catch(() => {});
-                setCopiedIo('fen');
-                window.setTimeout(() => setCopiedIo(null), 1600);
-              }}
-              className="flex-1 py-1.5 rounded text-[11px] bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#CBD5E1] flex items-center justify-center gap-1 cursor-pointer"
+              onClick={stepFirst}
+              disabled={history.length === 0 || activePly === 0}
+              aria-label="First move"
+              className="py-1.5 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
             >
-              {copiedIo === 'fen' ? <Check className="w-3 h-3 text-[#4ADE80]" /> : <Copy className="w-3 h-3" />}
-              {copiedIo === 'fen' ? 'Copied FEN' : 'Copy FEN'}
+              <ChevronsLeft className="w-4 h-4" />
             </button>
             <button
               type="button"
-              onClick={() => {
-                navigator.clipboard.writeText(chessRef.current.pgn() || fen).catch(() => {});
-                setCopiedIo('pgn');
-                window.setTimeout(() => setCopiedIo(null), 1600);
-              }}
-              className="flex-1 py-1.5 rounded text-[11px] bg-[#0F1419] hover:bg-[#1F2933] border border-[#26323F] text-[#CBD5E1] flex items-center justify-center gap-1 cursor-pointer"
+              onClick={stepPrev}
+              disabled={activePly === 0}
+              aria-label="Previous move"
+              className="py-1.5 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
             >
-              {copiedIo === 'pgn' ? <Check className="w-3 h-3 text-[#4ADE80]" /> : <Copy className="w-3 h-3" />}
-              {copiedIo === 'pgn' ? 'Copied PGN' : 'Copy PGN'}
+              <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               type="button"
-              onClick={() => {
-                setIoOpen((o) => !o);
-                setIoError(null);
-              }}
-              className={`px-2.5 py-1.5 rounded text-[11px] border flex items-center gap-1 cursor-pointer ${
-                ioOpen
-                  ? 'bg-[#1F2933] text-[#4ADE80] border-[#4ADE80]/50'
-                  : 'bg-[#0F1419] hover:bg-[#1F2933] text-[#CBD5E1] border-[#26323F]'
+              onClick={stepNext}
+              disabled={viewPly === null}
+              aria-label="Next move"
+              className="py-1.5 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={stepLast}
+              disabled={viewPly === null}
+              aria-label="Last move"
+              className="py-1.5 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+            >
+              <ChevronsRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setToolsDrawerOpen((v) => !v)}
+              aria-label="Coach tools and FEN/PGN"
+              className={`py-1.5 rounded-[4px] border flex items-center justify-center cursor-pointer ${
+                toolsDrawerOpen
+                  ? 'bg-[#24201C] border-[#C89B54] text-[#C89B54]'
+                  : 'bg-[#1A1816] hover:bg-[#24201C] border-[#2B2723] text-[#A39A8E] hover:text-[#EFEAE0]'
               }`}
             >
-              <Upload className="w-3 h-3" />
-              Load
+              <SlidersHorizontal className="w-4 h-4" />
             </button>
           </div>
 
-          {ioOpen && (
-            <div className="space-y-1.5">
-              <textarea
-                rows={3}
-                value={ioInput}
-                onChange={(e) => setIoInput(e.target.value)}
-                placeholder="Paste a FEN string or PGN game to practice from that position..."
-                className="w-full p-2 rounded bg-[#0F1419] border border-[#26323F] text-[11px] font-mono-tabular text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#4ADE80]"
-              />
-              {ioError && <div className="text-[11px] text-[#E53935]">{ioError}</div>}
-              <button
-                type="button"
-                onClick={() => {
-                  const trimmed = ioInput.trim();
-                  if (!trimmed) return;
-                  const next = new Chess();
-                  let loaded = false;
-                  try {
-                    next.load(trimmed);
-                    loaded = true;
-                  } catch {
-                    try {
-                      next.loadPgn(trimmed);
-                      loaded = true;
-                    } catch {
-                      loaded = false;
-                    }
-                  }
-                  if (!loaded) {
-                    setIoError('Invalid FEN or PGN format.');
-                    return;
-                  }
-                  getCoachEngine().stop();
-                  chessRef.current = next;
-                  const hist = next.history({ verbose: true });
-                  const last = hist[hist.length - 1];
-                  setFen(next.fen());
-                  setHistory(hist);
-                  setAnnotations([]);
-                  setLastMove(last ? { from: last.from, to: last.to } : null);
-                  setGameOver(null);
-                  setBlunderGuardPrompt(null);
-                  setCoachArrows([]);
-                  setHintSquare(null);
-                  setViewPly(null);
-                  setIoError(null);
-                  setIoInput('');
-                  setIoOpen(false);
-                }}
-                className="w-full py-1.5 rounded text-xs font-semibold bg-[#4ADE80] hover:bg-[#3FCF74] text-[#0F1419] cursor-pointer"
-              >
-                Load FEN / PGN into Trainer
-              </button>
-            </div>
-          )}
+          {/* Primary Action Toolbar: Hint, Takeback, Flip Board, Resign / New Game */}
+          <div className="grid grid-cols-4 gap-1.5">
+            <button
+              type="button"
+              onClick={handleHint}
+              disabled={!coachMode || Boolean(gameOver) || turn !== playerColor}
+              className="py-2 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+            >
+              <Lightbulb className="w-3.5 h-3.5 text-[#C89B54]" />
+              <span>Hint</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleTakeback}
+              disabled={Boolean(gameOver) || history.length === 0}
+              className="py-2 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-[#A39A8E]" />
+              <span>Takeback</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
+              className="py-2 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#EFEAE0] cursor-pointer"
+            >
+              <FlipVertical className="w-3.5 h-3.5 text-[#A39A8E]" />
+              <span>Flip</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleResign}
+              className={`py-2 rounded-[4px] border flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+                gameOver
+                  ? 'bg-[#C89B54] border-[#C89B54] text-[#121110] font-semibold'
+                  : confirmResign
+                  ? 'bg-[#B54B3C] border-[#B54B3C] text-[#EFEAE0] font-semibold'
+                  : 'bg-[#1A1816] hover:bg-[#24201C] border-[#2B2723] text-[#EFEAE0]'
+              }`}
+            >
+              {gameOver ? (
+                <Plus className="w-3.5 h-3.5" />
+              ) : (
+                <Flag className="w-3.5 h-3.5 text-[#B54B3C]" />
+              )}
+              <span>{gameOver ? 'New Game' : confirmResign ? 'Confirm?' : 'Resign'}</span>
+            </button>
+          </div>
         </div>
       </aside>
 
-      {botModalOpen && (
-        <BotSelectorModal
-          selectedBotId={selectedBot.id}
-          playerColor={playerColor}
-          onSelect={(bot, color) => startNewGame(bot, color)}
-          onClose={() => setBotModalOpen(false)}
-        />
-      )}
+      {/* Bot Selector Modal */}
+      <BotSelectorModal
+        open={botModalOpen}
+        selectedBotId={selectedBot.id}
+        selectedColor={playerColor}
+        onSelect={(bot, color) => {
+          setBotModalOpen(false);
+          startNewGame(bot, color);
+        }}
+        onClose={() => setBotModalOpen(false)}
+      />
     </div>
   );
 };
