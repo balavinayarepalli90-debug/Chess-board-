@@ -16,7 +16,6 @@ import {
   SlidersHorizontal,
   MessageSquare,
   SearchCheck,
-  Users,
   X,
 } from 'lucide-react';
 import {
@@ -35,7 +34,7 @@ import { useEntitlements } from '../../billing/useEntitlements';
 import { Chessboard, PremoveSpec } from '../board/Chessboard';
 import { EvalBar } from '../board/EvalBar';
 import { PlayerBar } from '../board/PlayerBar';
-import { BotAvatar, BotMood } from '../bots/BotAvatar';
+import { BotMood } from '../bots/BotAvatar';
 import {
   getBotQuickReplyResponse,
   pickDialogueLine,
@@ -62,9 +61,10 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
   const { store, updateTrainingAids, saveGame, completeWarmupStep } = useChessStore();
   const { isPro, openUpgradeModal } = useEntitlements();
 
-  const [selectedBot, setSelectedBot] = useState<BotProfile>(BOT_PROFILES[1]); // Rookie Ray (350 Elo)
+  const [selectedBot, setSelectedBot] = useState<BotProfile>(BOT_PROFILES[3] ?? BOT_PROFILES[1]);
   const [playerColor, setPlayerColor] = useState<PieceColor>('w');
   const [orientation, setOrientation] = useState<PieceColor>('w');
+  const [selectedTimeControl, setSelectedTimeControl] = useState<'1+0' | '3+2' | '10+0'>('10+0');
   const [botModalOpen, setBotModalOpen] = useState(false);
 
   const chessRef = useRef(new Chess());
@@ -777,6 +777,8 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
   // Top bar vs Bottom bar based on board orientation
   const botIsTop = orientation === playerColor;
   const botColor: PieceColor = playerColor === 'w' ? 'b' : 'w';
+  const clockDisplay =
+    selectedTimeControl === '1+0' ? '01:00' : selectedTimeControl === '3+2' ? '03:00' : '10:00';
 
   const botBar = (
     <PlayerBar
@@ -785,16 +787,18 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
       subtitle={selectedBot.tagline}
       botId={selectedBot.id}
       botMood={botMood}
+      badgeAccent="green"
       isActiveTurn={!gameOver && turn === botColor}
       thinking={botThinking}
       capturedPieces={botColor === 'w' ? material.capturedByWhite : material.capturedByBlack}
       capturedPieceColor={playerColor}
       materialAdvantage={botColor === 'w' ? material.whiteAdvantage : material.blackAdvantage}
+      clockText={clockDisplay}
       rightSlot={
         <button
           type="button"
           onClick={() => setMobileChatOpen((v) => !v)}
-          className="min-[960px]:hidden p-1.5 rounded-[4px] bg-[#161412] border border-[#2B2723] text-[#C89B54] cursor-pointer"
+          className="min-[960px]:hidden p-1.5 rounded-[4px] bg-[#181714] border border-[#2B2723] text-[#D4A048] cursor-pointer"
           aria-label="Toggle bot dialogue"
         >
           <MessageSquare className="w-3.5 h-3.5" />
@@ -805,20 +809,24 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
 
   const playerBar = (
     <PlayerBar
-      name={store.profile.displayName}
+      name={store.profile.displayName === 'Player' ? 'You' : store.profile.displayName}
       elo={store.profile.estimatedElo}
+      subtitle="Rated Match"
+      badgeText={store.profile.displayName === 'Player' ? 'YO' : undefined}
+      badgeAccent="green"
       isActiveTurn={!gameOver && turn === playerColor}
       capturedPieces={playerColor === 'w' ? material.capturedByWhite : material.capturedByBlack}
       capturedPieceColor={botColor}
       materialAdvantage={playerColor === 'w' ? material.whiteAdvantage : material.blackAdvantage}
+      clockText={clockDisplay}
     />
   );
 
   return (
-    <div className="w-full h-[calc(100dvh-48px-64px-env(safe-area-inset-bottom,0px))] min-[960px]:h-dvh flex flex-col min-[960px]:flex-row overflow-hidden bg-[#121110]">
+    <div className="w-full flex-1 min-h-0 h-[calc(100dvh-48px-64px-env(safe-area-inset-bottom,0px))] min-[960px]:h-full flex flex-col min-[960px]:flex-row overflow-hidden bg-[#141311]">
       {/* LEFT / CENTER: Zero-Scroll Board Stage */}
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col items-center justify-between min-[960px]:justify-center px-2.5 py-1.5 min-[960px]:p-4 overflow-hidden">
-        {/* Mobile-only collapsible horizontal move strip + optional bot dialogue popover (never under top header) */}
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col items-center justify-between min-[960px]:justify-center px-2.5 py-1.5 min-[960px]:p-6 overflow-hidden">
+        {/* Mobile-only collapsible horizontal move strip + optional bot dialogue popover */}
         <div className="min-[960px]:hidden w-full max-w-[540px] shrink-0 space-y-1">
           <div className="flex items-center justify-between gap-2">
             <button
@@ -831,7 +839,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
             <button
               type="button"
               onClick={() => setBotModalOpen(true)}
-              className="text-[11px] font-medium text-[#C89B54] cursor-pointer"
+              className="text-[11px] font-medium text-[#769656] cursor-pointer"
             >
               Change bot
             </button>
@@ -852,8 +860,8 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
                       onClick={() => setViewPly(ply === history.length ? null : ply)}
                       className={`px-1.5 py-0.5 rounded-[3px] shrink-0 cursor-pointer ${
                         active
-                          ? 'bg-[#C89B54] text-[#121110] font-semibold'
-                          : 'bg-[#1A1816] text-[#A39A8E] border border-[#2B2723]'
+                          ? 'bg-[#5C8D4E] text-[#F2EFE9] font-semibold'
+                          : 'bg-[#1E1C19] text-[#A39A8E] border border-[#2B2723]'
                       }`}
                     >
                       {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}.` : ''}
@@ -866,7 +874,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
           )}
 
           {mobileChatOpen && (
-            <div className="p-2 rounded-[4px] bg-[#1A1816] border border-[#2B2723] space-y-1.5">
+            <div className="p-2 rounded-[5px] bg-[#1E1C19] border border-[#2B2723] space-y-1.5">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-xs text-[#EFEAE0] line-clamp-2">{botLine}</p>
                 <button
@@ -886,7 +894,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
                       setBotLine(getBotQuickReplyResponse(selectedBot.id, chip));
                       setBotMood('happy');
                     }}
-                    className="px-2 py-0.5 rounded-[3px] bg-[#24201C] border border-[#2B2723] text-[10px] text-[#EFEAE0] whitespace-nowrap cursor-pointer"
+                    className="px-2 py-0.5 rounded-[3px] bg-[#26231F] border border-[#2E2B26] text-[10px] text-[#EFEAE0] whitespace-nowrap cursor-pointer"
                   >
                     {chip}
                   </button>
@@ -896,14 +904,12 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
           )}
         </div>
 
-        {/* Dynamic Square Board Stack — fits inside viewport with ZERO vertical scroll */}
-        <div
-          className="flex flex-col items-stretch justify-center gap-1.5 shrink-0 w-[min(100%,calc(100dvh-280px))] min-[960px]:w-[min(100%,calc(100dvh-172px))]"
-        >
+        {/* Dynamic Square Board Stack — centered with crisp breathing room */}
+        <div className="flex flex-col items-stretch justify-center gap-2 shrink-0 w-[min(100%,calc(100dvh-280px))] min-[960px]:w-[min(100%,calc(100dvh-216px),600px)]">
           {/* Top Bar */}
           {botIsTop ? botBar : playerBar}
 
-          {/* Board + Razor-thin 12px Flush Eval Bar */}
+          {/* Board + Sleek Eval Bar */}
           <div className="flex items-stretch w-full">
             {showEvalBar && (
               <EvalBar cp={evalCp} mate={evalMate} orientation={orientation} slim />
@@ -925,7 +931,6 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
                 premove={premove}
                 onPremoveChange={setPremove}
                 onMove={handlePlayerMove}
-                flushLeft={showEvalBar}
               />
             </div>
           </div>
@@ -934,13 +939,13 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
           {botIsTop ? playerBar : botBar}
         </div>
 
-        {/* Mobile-only Single Compact Horizontal Control Bar (fits above bottom nav) */}
+        {/* Mobile-only Single Compact Horizontal Control Bar */}
         <div className="min-[960px]:hidden w-full max-w-[540px] grid grid-cols-6 gap-1 shrink-0 pt-1">
           <button
             type="button"
             onClick={stepPrev}
             disabled={activePly === 0}
-            className="py-1.5 rounded-[4px] bg-[#1A1816] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#A39A8E] disabled:opacity-35 cursor-pointer"
+            className="py-1.5 rounded-[4px] bg-[#1E1C19] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#A39A8E] disabled:opacity-35 cursor-pointer"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             <span>Prev</span>
@@ -949,7 +954,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
             type="button"
             onClick={stepNext}
             disabled={viewPly === null}
-            className="py-1.5 rounded-[4px] bg-[#1A1816] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#A39A8E] disabled:opacity-35 cursor-pointer"
+            className="py-1.5 rounded-[4px] bg-[#1E1C19] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#A39A8E] disabled:opacity-35 cursor-pointer"
           >
             <ChevronRight className="w-3.5 h-3.5" />
             <span>Next</span>
@@ -958,7 +963,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
             type="button"
             onClick={handleHint}
             disabled={!coachMode || Boolean(gameOver) || turn !== playerColor}
-            className="py-1.5 rounded-[4px] bg-[#1A1816] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#C89B54] disabled:opacity-35 cursor-pointer"
+            className="py-1.5 rounded-[4px] bg-[#1E1C19] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#D4A048] disabled:opacity-35 cursor-pointer"
           >
             <Lightbulb className="w-3.5 h-3.5" />
             <span>Hint</span>
@@ -967,7 +972,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
             type="button"
             onClick={handleTakeback}
             disabled={Boolean(gameOver) || history.length === 0}
-            className="py-1.5 rounded-[4px] bg-[#1A1816] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+            className="py-1.5 rounded-[4px] bg-[#1E1C19] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Undo</span>
@@ -975,7 +980,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
           <button
             type="button"
             onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
-            className="py-1.5 rounded-[4px] bg-[#1A1816] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#EFEAE0] cursor-pointer"
+            className="py-1.5 rounded-[4px] bg-[#1E1C19] border border-[#2B2723] flex flex-col items-center justify-center text-[10px] text-[#EFEAE0] cursor-pointer"
           >
             <FlipVertical className="w-3.5 h-3.5" />
             <span>Flip</span>
@@ -985,10 +990,10 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
             onClick={handleResign}
             className={`py-1.5 rounded-[4px] border flex flex-col items-center justify-center text-[10px] cursor-pointer ${
               gameOver
-                ? 'bg-[#C89B54] border-[#C89B54] text-[#121110] font-semibold'
+                ? 'bg-[#5C8D4E] border-[#5C8D4E] text-[#F2EFE9] font-semibold'
                 : confirmResign
                 ? 'bg-[#B54B3C] border-[#B54B3C] text-[#EFEAE0] font-semibold'
-                : 'bg-[#1A1816] border-[#2B2723] text-[#EFEAE0]'
+                : 'bg-[#1E1C19] border-[#2B2723] text-[#EFEAE0]'
             }`}
           >
             {gameOver ? <Plus className="w-3.5 h-3.5" /> : <Flag className="w-3.5 h-3.5" />}
@@ -997,191 +1002,275 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
         </div>
       </div>
 
-      {/* RIGHT RAIL (Desktop >= 960px): 360px fixed, #161412, 1px #2B2723 left border */}
-      <aside className="hidden min-[960px]:flex flex-col w-[360px] shrink-0 h-dvh bg-[#161412] border-l border-[#2B2723]">
-        {/* 1. Compact Bot Commentary / Match Header */}
-        <div className="p-3.5 border-b border-[#2B2723] space-y-2.5 shrink-0">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <BotAvatar botId={selectedBot.id} mood={botMood} size={34} />
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-[#EFEAE0] truncate">
-                  {selectedBot.name}{' '}
-                  <span className="font-mono-tabular text-[#C89B54]">{selectedBot.elo}</span>
-                </div>
-                <div className="text-[11px] text-[#756D63] truncate">{selectedBot.tagline}</div>
+      {/* RIGHT PANEL (Desktop >= 960px): 348px fixed, #1B1916, 1px #2B2723 left border */}
+      <aside className="hidden min-[960px]:flex flex-col w-[348px] shrink-0 h-full bg-[#1B1916] border-l border-[#2B2723]">
+        {/* 1. Compact Status / Commentary Header */}
+        <div className="px-4 py-3 border-b border-[#2B2723] shrink-0">
+          <div className="flex items-start gap-2.5">
+            <span className="w-5 h-5 rounded-[4px] bg-[#42351E] border border-[#5C4928] text-[#E6B85C] flex items-center justify-center shrink-0 mt-0.5">
+              <MessageSquare className="w-3 h-3" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[12px] text-[#EFEAE0] leading-snug line-clamp-2">
+                {history.length === 0
+                  ? 'Pick a bot or jump right in—your pieces are ready.'
+                  : botLine}
+              </p>
+              <div className="text-[10px] text-[#7D766D] mt-1">
+                {history.length === 0
+                  ? 'Starting Position'
+                  : `Move ${Math.ceil(history.length / 2)} · ${
+                      turn === playerColor ? 'Your turn' : `${selectedBot.name} to move`
+                    }`}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setBotModalOpen(true)}
-              className="px-2.5 py-1 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] text-[11px] font-medium text-[#EFEAE0] whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
-            >
-              <Users className="w-3 h-3 text-[#C89B54]" />
-              Change bot
-            </button>
-          </div>
-
-          {/* 2-line max height bot dialogue */}
-          <p className="text-xs text-[#EFEAE0]/90 bg-[#1A1816] border border-[#2B2723] rounded-[4px] px-2.5 py-2 leading-snug line-clamp-2 min-h-[46px]">
-            “{botLine}”
-          </p>
-
-          {/* Quick-reply chips */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {QUICK_REPLIES.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => {
-                  setBotLine(getBotQuickReplyResponse(selectedBot.id, chip));
-                  setBotMood('happy');
-                }}
-                className="px-2 py-0.5 rounded-[3px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] text-[11px] text-[#A39A8E] hover:text-[#EFEAE0] transition-colors cursor-pointer"
-              >
-                {chip}
-              </button>
-            ))}
           </div>
         </div>
 
-        {/* Contextual Coach Alert / Blunder Guard / Game Over Banner */}
-        {blunderGuardPrompt && (
-          <div className="px-3.5 py-2.5 bg-[#B54B3C]/15 border-b border-[#B54B3C]/50 space-y-2 shrink-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#EFEAE0]">
-              Blunder Guard
-            </div>
-            <p className="text-xs text-[#EFEAE0]/90 leading-snug">{blunderGuardPrompt.message}</p>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleTakeback}
-                className="px-2.5 py-1 rounded-[4px] bg-[#C89B54] text-[#121110] text-xs font-semibold cursor-pointer"
-              >
-                Take back
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setBlunderGuardPrompt(null);
-                  triggerBotTurn();
-                }}
-                className="px-2.5 py-1 rounded-[4px] bg-[#1A1816] border border-[#2B2723] text-xs text-[#A39A8E] cursor-pointer"
-              >
-                Keep move
-              </button>
-            </div>
-          </div>
-        )}
-
-        {gameOver && (
-          <div className="px-3.5 py-3 bg-[#1A1816] border-b border-[#C89B54]/40 space-y-2 shrink-0">
-            <div className="flex items-center justify-between">
-              <span className="font-serif-editorial text-sm font-semibold text-[#EFEAE0]">
-                {gameOver.headline}
-              </span>
-              <span className="text-[11px] font-mono-tabular text-[#C89B54]">
-                {gameOver.termination}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onReviewGame(gameOver.savedGame)}
-                className="flex-1 py-1.5 rounded-[4px] bg-[#C89B54] hover:bg-[#D4A963] text-[#121110] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <SearchCheck className="w-3.5 h-3.5" />
-                Review &amp; Study Plan
-              </button>
-              <button
-                type="button"
-                onClick={() => startNewGame()}
-                className="px-3 py-1.5 rounded-[4px] bg-[#24201C] border border-[#2B2723] text-xs font-medium text-[#EFEAE0] cursor-pointer"
-              >
-                Rematch
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Latest Coach Move Note (compact 2-line wrap) */}
-        {coachMode && latestPlayerAnnotation && !blunderGuardPrompt && !gameOver && (
-          <div className="px-3.5 py-2 border-b border-[#2B2723] bg-[#141210] flex items-start gap-2 text-xs shrink-0">
-            <span
-              className="px-1.5 py-0.5 rounded-[3px] font-mono-tabular text-[10px] font-bold text-[#121110] shrink-0 mt-0.5"
-              style={{ backgroundColor: GRADE_META[latestPlayerAnnotation.grade].color }}
-            >
-              {latestPlayerAnnotation.san} {GRADE_META[latestPlayerAnnotation.grade].symbol}
-            </span>
-            <span className="text-[#A39A8E] leading-snug line-clamp-2" title={latestPlayerAnnotation.explanation}>
-              {latestPlayerAnnotation.explanation}
-            </span>
-          </div>
-        )}
-
-        {/* 2. Interactive 2-Column Algebraic Move List (scrollable middle) */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2">
-          {movePairs.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center px-4 text-xs text-[#756D63]">
-              <p>Make a move on the board to begin.</p>
-              <p className="mt-1 text-[11px]">
-                Use arrow keys to step through moves, or right-click to draw planning arrows.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-0.5 font-mono-tabular text-xs">
-              {movePairs.map((pair) => (
-                <div
-                  key={pair.num}
-                  className="grid grid-cols-[34px_1fr_1fr] items-center rounded-[3px] hover:bg-[#1A1816]/60"
+        {/* Scrollable Middle: Opponent Grid, Time Control, Side, Moves */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 space-y-4">
+          {/* Blunder Guard Prompt */}
+          {blunderGuardPrompt && (
+            <div className="p-3 rounded-[6px] bg-[#B54B3C]/15 border border-[#B54B3C]/50 space-y-2">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#EFEAE0]">
+                Blunder Guard
+              </div>
+              <p className="text-xs text-[#EFEAE0]/90 leading-snug">{blunderGuardPrompt.message}</p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleTakeback}
+                  className="px-2.5 py-1 rounded-[4px] bg-[#D4A048] text-[#141311] text-xs font-semibold cursor-pointer"
                 >
-                  <span className="text-[11px] text-[#756D63] pl-1.5">{pair.num}.</span>
-                  {pair.white ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setViewPly(pair.white!.ply === history.length ? null : pair.white!.ply)
-                      }
-                      className={`text-left px-2 py-1 rounded-[3px] transition-colors cursor-pointer ${
-                        activePly === pair.white.ply
-                          ? 'bg-[#C89B54]/25 text-[#EFEAE0] font-semibold'
-                          : 'text-[#EFEAE0]/85 hover:bg-[#24201C]'
-                      }`}
-                    >
-                      {pair.white.san}
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                  {pair.black ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setViewPly(pair.black!.ply === history.length ? null : pair.black!.ply)
-                      }
-                      className={`text-left px-2 py-1 rounded-[3px] transition-colors cursor-pointer ${
-                        activePly === pair.black.ply
-                          ? 'bg-[#C89B54]/25 text-[#EFEAE0] font-semibold'
-                          : 'text-[#EFEAE0]/85 hover:bg-[#24201C]'
-                      }`}
-                    >
-                      {pair.black.san}
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                </div>
-              ))}
-              <div ref={moveListEndRef} />
+                  Take back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBlunderGuardPrompt(null);
+                    triggerBotTurn();
+                  }}
+                  className="px-2.5 py-1 rounded-[4px] bg-[#161513] border border-[#2B2723] text-xs text-[#A39A8E] cursor-pointer"
+                >
+                  Keep move
+                </button>
+              </div>
             </div>
           )}
+
+          {/* Game Over Banner */}
+          {gameOver && (
+            <div className="p-3 rounded-[6px] bg-[#211F1B] border border-[#769656]/50 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-[#EFEAE0]">
+                  {gameOver.headline}
+                </span>
+                <span className="text-[11px] font-mono-tabular text-[#D4A048]">
+                  {gameOver.termination}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onReviewGame(gameOver.savedGame)}
+                  className="flex-1 py-1.5 rounded-[5px] bg-[#5C8D4E] hover:bg-[#6A9E5B] text-[#F2EFE9] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <SearchCheck className="w-3.5 h-3.5" />
+                  Review &amp; Study Plan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startNewGame()}
+                  className="px-3 py-1.5 rounded-[5px] bg-[#26231F] border border-[#2E2B26] text-xs font-medium text-[#EFEAE0] cursor-pointer"
+                >
+                  Rematch
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* OPPONENT & MODE */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8E877D]">
+                Opponent &amp; Mode
+              </span>
+              <button
+                type="button"
+                onClick={() => setBotModalOpen(true)}
+                className="px-2 py-0.5 rounded-[4px] bg-[#26231F] hover:bg-[#2F2B26] border border-[#34302A] text-[10px] font-medium text-[#EFEAE0] cursor-pointer"
+              >
+                vs. Bot
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {BOT_PROFILES.slice(0, 8).map((bot) => {
+                const isSelected = selectedBot.id === bot.id;
+                const locked = bot.tier === 'pro' && !isPro;
+                return (
+                  <button
+                    key={bot.id}
+                    type="button"
+                    onClick={() => {
+                      if (locked) {
+                        openUpgradeModal('pro_bots');
+                        return;
+                      }
+                      startNewGame(bot, playerColor);
+                    }}
+                    className={`px-2.5 py-2 rounded-[6px] border text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#21291D]/70 border-[#769656]'
+                        : 'bg-[#151412] border-[#282522] hover:border-[#3A3630] hover:bg-[#1E1C19]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[11px] font-semibold text-[#EFEAE0] truncate">
+                        {bot.name}
+                      </span>
+                      <span className="text-[10px] font-mono-tabular font-semibold text-[#D4A048] shrink-0">
+                        {bot.elo}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-[#7D766D] truncate mt-0.5">
+                      {bot.tagline}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* TIME CONTROL & SIDE */}
+          <div className="space-y-2">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8E877D]">
+              Time Control
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['1+0', '3+2', '10+0'] as const).map((tc) => {
+                const active = selectedTimeControl === tc;
+                return (
+                  <button
+                    key={tc}
+                    type="button"
+                    onClick={() => setSelectedTimeControl(tc)}
+                    className={`py-1.5 rounded-[5px] border font-mono-tabular text-[11px] font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#21291D]/70 border-[#769656] text-[#EFEAE0]'
+                        : 'bg-[#151412] border-[#282522] text-[#A39A8E] hover:text-[#EFEAE0]'
+                    }`}
+                  >
+                    {tc}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="inline-flex items-center gap-1 pt-0.5">
+              {(['w', 'b'] as const).map((side) => {
+                const active = playerColor === side;
+                return (
+                  <button
+                    key={side}
+                    type="button"
+                    onClick={() => {
+                      if (playerColor !== side) {
+                        startNewGame(selectedBot, side);
+                      }
+                    }}
+                    className={`px-3 py-1 rounded-[5px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#EFECE4] text-[#141311]'
+                        : 'bg-[#151412] border border-[#282522] text-[#8E877D] hover:text-[#EFEAE0]'
+                    }`}
+                  >
+                    {side === 'w' ? 'White' : 'Black'}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Latest Coach Move Note */}
+          {coachMode && latestPlayerAnnotation && !blunderGuardPrompt && !gameOver && (
+            <div className="p-2.5 rounded-[6px] border border-[#282522] bg-[#151412] flex items-start gap-2 text-xs">
+              <span
+                className="px-1.5 py-0.5 rounded-[3px] font-mono-tabular text-[10px] font-bold text-[#141311] shrink-0 mt-0.5"
+                style={{ backgroundColor: GRADE_META[latestPlayerAnnotation.grade].color }}
+              >
+                {latestPlayerAnnotation.san} {GRADE_META[latestPlayerAnnotation.grade].symbol}
+              </span>
+              <span className="text-[#A39A8E] leading-snug line-clamp-2" title={latestPlayerAnnotation.explanation}>
+                {latestPlayerAnnotation.explanation}
+              </span>
+            </div>
+          )}
+
+          {/* MOVES */}
+          <div className="space-y-2">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8E877D]">
+              Moves
+            </div>
+            {movePairs.length === 0 ? (
+              <div className="rounded-[6px] bg-[#151412] border border-[#282522] px-3 py-3 text-center text-[11px] text-[#7D766D]">
+                Make your first move on the board
+              </div>
+            ) : (
+              <div className="rounded-[6px] bg-[#151412] border border-[#282522] p-2 space-y-0.5 font-mono-tabular text-xs max-h-[200px] overflow-y-auto">
+                {movePairs.map((pair) => (
+                  <div
+                    key={pair.num}
+                    className="grid grid-cols-[30px_1fr_1fr] items-center rounded-[3px] hover:bg-[#1E1C19]"
+                  >
+                    <span className="text-[11px] text-[#756D63] pl-1">{pair.num}.</span>
+                    {pair.white ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewPly(pair.white!.ply === history.length ? null : pair.white!.ply)
+                        }
+                        className={`text-left px-2 py-0.5 rounded-[3px] transition-colors cursor-pointer ${
+                          activePly === pair.white.ply
+                            ? 'bg-[#5C8D4E]/30 text-[#EFEAE0] font-semibold'
+                            : 'text-[#EFEAE0]/85 hover:bg-[#26231F]'
+                        }`}
+                      >
+                        {pair.white.san}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    {pair.black ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewPly(pair.black!.ply === history.length ? null : pair.black!.ply)
+                        }
+                        className={`text-left px-2 py-0.5 rounded-[3px] transition-colors cursor-pointer ${
+                          activePly === pair.black.ply
+                            ? 'bg-[#5C8D4E]/30 text-[#EFEAE0] font-semibold'
+                            : 'text-[#EFEAE0]/85 hover:bg-[#26231F]'
+                        }`}
+                      >
+                        {pair.black.san}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                  </div>
+                ))}
+                <div ref={moveListEndRef} />
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Collapsible Coach Aids & FEN/PGN Drawer */}
         {toolsDrawerOpen && (
-          <div className="px-3.5 py-3 border-t border-[#2B2723] bg-[#1A1816] space-y-2.5 text-xs shrink-0">
+          <div className="px-4 py-3 border-t border-[#2B2723] bg-[#1E1C19] space-y-2.5 text-xs shrink-0">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#A39A8E]">
+              <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#A39A8E]">
                 Tools &amp; Position I/O
               </span>
               <button
@@ -1196,10 +1285,10 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
               <button
                 type="button"
                 onClick={() => setShowEvalBar((v) => !v)}
-                className={`px-2 py-1 rounded-[3px] border text-[11px] cursor-pointer ${
+                className={`px-2 py-1 rounded-[4px] border text-[11px] cursor-pointer ${
                   showEvalBar
-                    ? 'bg-[#24201C] border-[#C89B54] text-[#EFEAE0]'
-                    : 'bg-[#121110] border-[#2B2723] text-[#A39A8E]'
+                    ? 'bg-[#21291D]/70 border-[#769656] text-[#EFEAE0]'
+                    : 'bg-[#141311] border-[#2B2723] text-[#A39A8E]'
                 }`}
               >
                 Eval Bar
@@ -1207,10 +1296,10 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
               <button
                 type="button"
                 onClick={() => updateTrainingAids({ coachMode: !coachMode })}
-                className={`px-2 py-1 rounded-[3px] border text-[11px] cursor-pointer ${
+                className={`px-2 py-1 rounded-[4px] border text-[11px] cursor-pointer ${
                   coachMode
-                    ? 'bg-[#24201C] border-[#C89B54] text-[#EFEAE0]'
-                    : 'bg-[#121110] border-[#2B2723] text-[#A39A8E]'
+                    ? 'bg-[#21291D]/70 border-[#769656] text-[#EFEAE0]'
+                    : 'bg-[#141311] border-[#2B2723] text-[#A39A8E]'
                 }`}
               >
                 Live Coach
@@ -1218,10 +1307,10 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
               <button
                 type="button"
                 onClick={() => updateTrainingAids({ blunderGuard: !aids.blunderGuard })}
-                className={`px-2 py-1 rounded-[3px] border text-[11px] cursor-pointer ${
+                className={`px-2 py-1 rounded-[4px] border text-[11px] cursor-pointer ${
                   aids.blunderGuard
-                    ? 'bg-[#24201C] border-[#C89B54] text-[#EFEAE0]'
-                    : 'bg-[#121110] border-[#2B2723] text-[#A39A8E]'
+                    ? 'bg-[#21291D]/70 border-[#769656] text-[#EFEAE0]'
+                    : 'bg-[#141311] border-[#2B2723] text-[#A39A8E]'
                 }`}
               >
                 Blunder Guard
@@ -1231,17 +1320,17 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
               <button
                 type="button"
                 onClick={() => handleCopyText('fen')}
-                className="flex-1 py-1 rounded-[3px] bg-[#121110] border border-[#2B2723] text-[11px] text-[#A39A8E] hover:text-[#EFEAE0] inline-flex items-center justify-center gap-1 cursor-pointer"
+                className="flex-1 py-1 rounded-[4px] bg-[#141311] border border-[#2B2723] text-[11px] text-[#A39A8E] hover:text-[#EFEAE0] inline-flex items-center justify-center gap-1 cursor-pointer"
               >
-                {copiedIo === 'fen' ? <Check className="w-3 h-3 text-[#6F9E72]" /> : <Copy className="w-3 h-3" />}
+                {copiedIo === 'fen' ? <Check className="w-3 h-3 text-[#769656]" /> : <Copy className="w-3 h-3" />}
                 Copy FEN
               </button>
               <button
                 type="button"
                 onClick={() => handleCopyText('pgn')}
-                className="flex-1 py-1 rounded-[3px] bg-[#121110] border border-[#2B2723] text-[11px] text-[#A39A8E] hover:text-[#EFEAE0] inline-flex items-center justify-center gap-1 cursor-pointer"
+                className="flex-1 py-1 rounded-[4px] bg-[#141311] border border-[#2B2723] text-[11px] text-[#A39A8E] hover:text-[#EFEAE0] inline-flex items-center justify-center gap-1 cursor-pointer"
               >
-                {copiedIo === 'pgn' ? <Check className="w-3 h-3 text-[#6F9E72]" /> : <Copy className="w-3 h-3" />}
+                {copiedIo === 'pgn' ? <Check className="w-3 h-3 text-[#769656]" /> : <Copy className="w-3 h-3" />}
                 Copy PGN
               </button>
             </div>
@@ -1251,12 +1340,12 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
                 value={ioInput}
                 onChange={(e) => setIoInput(e.target.value)}
                 placeholder="Paste FEN or PGN..."
-                className="flex-1 min-w-0 px-2 py-1 rounded-[3px] bg-[#121110] border border-[#2B2723] text-[11px] font-mono-tabular text-[#EFEAE0] placeholder:text-[#756D63]"
+                className="flex-1 min-w-0 px-2 py-1 rounded-[4px] bg-[#141311] border border-[#2B2723] text-[11px] font-mono-tabular text-[#EFEAE0] placeholder:text-[#756D63]"
               />
               <button
                 type="button"
                 onClick={handleLoadPosition}
-                className="px-2.5 py-1 rounded-[3px] bg-[#C89B54] text-[#121110] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-[4px] bg-[#5C8D4E] text-[#F2EFE9] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Upload className="w-3 h-3" />
                 Load
@@ -1267,83 +1356,81 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
         )}
 
         {/* 3. Pinned Game Controls at Bottom */}
-        <div className="p-3 border-t border-[#2B2723] bg-[#141210] space-y-2 shrink-0">
-          {/* Move Steppers: First / Prev / Next / Last */}
+        <div className="p-3 border-t border-[#2B2723] bg-[#181714] space-y-2 shrink-0">
           <div className="grid grid-cols-5 gap-1.5">
             <button
               type="button"
               onClick={stepFirst}
               disabled={history.length === 0 || activePly === 0}
               aria-label="First move"
-              className="py-1.5 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+              className="py-1.5 rounded-[5px] bg-[#211F1B] hover:bg-[#2A2723] border border-[#2E2B26] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
             >
-              <ChevronsLeft className="w-4 h-4" />
+              <ChevronsLeft className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={stepPrev}
               disabled={activePly === 0}
               aria-label="Previous move"
-              className="py-1.5 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+              className="py-1.5 rounded-[5px] bg-[#211F1B] hover:bg-[#2A2723] border border-[#2E2B26] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={stepNext}
               disabled={viewPly === null}
               aria-label="Next move"
-              className="py-1.5 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+              className="py-1.5 rounded-[5px] bg-[#211F1B] hover:bg-[#2A2723] border border-[#2E2B26] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={stepLast}
               disabled={viewPly === null}
               aria-label="Last move"
-              className="py-1.5 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+              className="py-1.5 rounded-[5px] bg-[#211F1B] hover:bg-[#2A2723] border border-[#2E2B26] flex items-center justify-center text-[#A39A8E] hover:text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
             >
-              <ChevronsRight className="w-4 h-4" />
+              <ChevronsRight className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setToolsDrawerOpen((v) => !v)}
               aria-label="Coach tools and FEN/PGN"
-              className={`py-1.5 rounded-[4px] border flex items-center justify-center cursor-pointer ${
+              className={`py-1.5 rounded-[5px] border flex items-center justify-center cursor-pointer ${
                 toolsDrawerOpen
-                  ? 'bg-[#24201C] border-[#C89B54] text-[#C89B54]'
-                  : 'bg-[#1A1816] hover:bg-[#24201C] border-[#2B2723] text-[#A39A8E] hover:text-[#EFEAE0]'
+                  ? 'bg-[#21291D]/70 border-[#769656] text-[#769656]'
+                  : 'bg-[#211F1B] hover:bg-[#2A2723] border-[#2E2B26] text-[#A39A8E] hover:text-[#EFEAE0]'
               }`}
             >
-              <SlidersHorizontal className="w-4 h-4" />
+              <SlidersHorizontal className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          {/* Primary Action Toolbar: Hint, Takeback, Flip Board, Resign / New Game */}
           <div className="grid grid-cols-4 gap-1.5">
             <button
               type="button"
               onClick={handleHint}
               disabled={!coachMode || Boolean(gameOver) || turn !== playerColor}
-              className="py-2 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+              className="py-1.5 rounded-[5px] bg-[#211F1B] hover:bg-[#2A2723] border border-[#2E2B26] flex items-center justify-center gap-1 text-[11px] font-medium text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
             >
-              <Lightbulb className="w-3.5 h-3.5 text-[#C89B54]" />
+              <Lightbulb className="w-3.5 h-3.5 text-[#D4A048]" />
               <span>Hint</span>
             </button>
             <button
               type="button"
               onClick={handleTakeback}
               disabled={Boolean(gameOver) || history.length === 0}
-              className="py-2 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
+              className="py-1.5 rounded-[5px] bg-[#211F1B] hover:bg-[#2A2723] border border-[#2E2B26] flex items-center justify-center gap-1 text-[11px] font-medium text-[#EFEAE0] disabled:opacity-35 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 text-[#A39A8E]" />
-              <span>Takeback</span>
+              <span>Undo</span>
             </button>
             <button
               type="button"
               onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
-              className="py-2 rounded-[4px] bg-[#1A1816] hover:bg-[#24201C] border border-[#2B2723] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#EFEAE0] cursor-pointer"
+              className="py-1.5 rounded-[5px] bg-[#211F1B] hover:bg-[#2A2723] border border-[#2E2B26] flex items-center justify-center gap-1 text-[11px] font-medium text-[#EFEAE0] cursor-pointer"
             >
               <FlipVertical className="w-3.5 h-3.5 text-[#A39A8E]" />
               <span>Flip</span>
@@ -1351,12 +1438,12 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
             <button
               type="button"
               onClick={handleResign}
-              className={`py-2 rounded-[4px] border flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+              className={`py-1.5 rounded-[5px] border flex items-center justify-center gap-1 text-[11px] font-medium cursor-pointer ${
                 gameOver
-                  ? 'bg-[#C89B54] border-[#C89B54] text-[#121110] font-semibold'
+                  ? 'bg-[#5C8D4E] border-[#5C8D4E] text-[#F2EFE9] font-semibold'
                   : confirmResign
                   ? 'bg-[#B54B3C] border-[#B54B3C] text-[#EFEAE0] font-semibold'
-                  : 'bg-[#1A1816] hover:bg-[#24201C] border-[#2B2723] text-[#EFEAE0]'
+                  : 'bg-[#211F1B] hover:bg-[#2A2723] border-[#2E2B26] text-[#EFEAE0]'
               }`}
             >
               {gameOver ? (
@@ -1364,7 +1451,7 @@ export const PlayBotsView: React.FC<PlayBotsViewProps> = ({ onReviewGame }) => {
               ) : (
                 <Flag className="w-3.5 h-3.5 text-[#B54B3C]" />
               )}
-              <span>{gameOver ? 'New Game' : confirmResign ? 'Confirm?' : 'Resign'}</span>
+              <span>{gameOver ? 'New' : confirmResign ? 'Sure?' : 'Resign'}</span>
             </button>
           </div>
         </div>

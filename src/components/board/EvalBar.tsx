@@ -31,14 +31,18 @@ export const EvalBar: React.FC<EvalBarProps> = ({
   const isWhiteBottom = orientation === 'w';
 
   if (slim) {
+    const shortLabel =
+      mate !== null
+        ? `M${Math.abs(mate)}`
+        : `${Math.abs(cp / 100).toFixed(1)}`;
     return (
       <div
-        className="relative w-3 h-full rounded-l-[4px] overflow-hidden border-y border-l border-[#2B2723] bg-[#24201C] select-none shrink-0"
+        className="relative w-5 h-full rounded-[4px] mr-2 overflow-hidden border border-[#2B2723] bg-[#282522] select-none shrink-0"
         title={`Stockfish Evaluation: ${label}`}
         aria-label={`Evaluation ${label}`}
       >
         <div
-          className="w-full bg-[#E4DAC7] transition-all duration-300 ease-out"
+          className="w-full bg-[#EFECE4] transition-all duration-300 ease-out"
           style={{
             height: `${whitePct}%`,
             position: 'absolute',
@@ -46,8 +50,16 @@ export const EvalBar: React.FC<EvalBarProps> = ({
             top: isWhiteBottom ? undefined : 0,
           }}
         />
-        {/* Midline 0.0 tick */}
-        <div className="absolute left-0 right-0 top-1/2 h-px bg-[#C89B54]/60 pointer-events-none" />
+        <span
+          className="absolute left-0 right-0 text-center text-[8px] font-mono-tabular font-semibold leading-none pointer-events-none"
+          style={{
+            bottom: (whiteAdvantage && isWhiteBottom) || (!whiteAdvantage && !isWhiteBottom) ? 3 : undefined,
+            top: (!whiteAdvantage && isWhiteBottom) || (whiteAdvantage && !isWhiteBottom) ? 3 : undefined,
+            color: whiteAdvantage ? '#141311' : '#EFECE4',
+          }}
+        >
+          {shortLabel}
+        </span>
       </div>
     );
   }

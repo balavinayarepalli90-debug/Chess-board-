@@ -73,9 +73,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   onMove,
   flushLeft = false,
 }) => {
-  // Default to warm linen & roasted walnut when emerald is legacy default
-  const resolvedThemeId: BoardThemeId = themeId === 'emerald' ? 'wood' : themeId;
-  const theme = BOARD_THEMES[resolvedThemeId] ?? BOARD_THEMES.wood;
+  const theme = BOARD_THEMES[themeId] ?? BOARD_THEMES.emerald;
   const boardRef = useRef<HTMLDivElement>(null);
 
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);

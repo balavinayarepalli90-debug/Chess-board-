@@ -391,7 +391,7 @@ export const PuzzlesView: React.FC<PuzzlesViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col min-h-[calc(100dvh-48px)] min-[960px]:h-dvh bg-[#121110]">
+    <div className="flex flex-col flex-1 min-h-[calc(100dvh-48px)] min-[960px]:h-full bg-[#141311]">
       {/* Sub-Nav Bar: hidden native scrollbar + conditional right-edge mask fade */}
       <div className="sticky top-12 min-[960px]:top-0 z-20 bg-[#161412] border-b border-[#2B2723] px-3 sm:px-5 shrink-0">
         <div

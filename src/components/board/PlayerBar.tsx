@@ -1,6 +1,7 @@
 import React from 'react';
+import { Clock } from 'lucide-react';
 import { PieceColor, PieceType } from '../../types/chess';
-import { BotAvatar, BotMood } from '../bots/BotAvatar';
+import { BotMood } from '../bots/BotAvatar';
 import { StauntonPiece } from '../pieces/StauntonPieces';
 
 interface PlayerBarProps {
@@ -9,6 +10,8 @@ interface PlayerBarProps {
   subtitle?: string;
   botId?: string;
   botMood?: BotMood;
+  badgeText?: string;
+  badgeAccent?: 'green' | 'amber' | 'neutral';
   isActiveTurn?: boolean;
   thinking?: boolean;
   /** Captured enemy pieces belonging to this player's captures */
@@ -21,12 +24,20 @@ interface PlayerBarProps {
   rightSlot?: React.ReactNode;
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+}
+
 export const PlayerBar: React.FC<PlayerBarProps> = ({
   name,
   elo,
   subtitle,
-  botId,
-  botMood = 'neutral',
+  badgeText,
+  badgeAccent = 'green',
   isActiveTurn = false,
   thinking = false,
   capturedPieces,
@@ -36,58 +47,59 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   clockLow = false,
   rightSlot,
 }) => {
+  const initials = badgeText ?? getInitials(name);
+  const badgeClasses =
+    badgeAccent === 'amber'
+      ? 'bg-[#42351E] border-[#5C4928] text-[#E6B85C]'
+      : badgeAccent === 'neutral'
+      ? 'bg-[#2A2723] border-[#3A3630] text-[#D8D3C8]'
+      : 'bg-[#2E3C27] border-[#425738] text-[#9CC67E]';
+
   return (
-    <div className="w-full h-11 px-2.5 flex items-center justify-between gap-2 bg-[#1A1816] border border-[#2B2723] rounded-[4px] shrink-0">
+    <div className="w-full h-12 px-3 flex items-center justify-between gap-2 bg-[#211F1B] border border-[#2E2B26] rounded-[6px] shrink-0">
       <div className="flex items-center gap-2.5 min-w-0">
-        {botId ? (
-          <BotAvatar botId={botId} mood={botMood} size={30} />
-        ) : (
-          <div className="w-[30px] h-[30px] rounded-[4px] bg-[#24201C] border border-[#2B2723] flex items-center justify-center text-xs font-serif-editorial font-semibold text-[#C89B54] shrink-0">
-            {name.slice(0, 1).toUpperCase()}
-          </div>
-        )}
+        <div
+          className={`w-7 h-7 rounded-[5px] border flex items-center justify-center text-[11px] font-semibold tracking-tight shrink-0 ${badgeClasses}`}
+        >
+          {initials}
+        </div>
 
         <div className="min-w-0 flex flex-col justify-center">
           <div className="flex items-center gap-1.5 min-w-0">
-            {isActiveTurn && (
-              <span
-                className="w-2 h-2 rounded-full bg-[#C89B54] shrink-0"
-                title="Active turn"
-              />
-            )}
-            <span className="text-[13px] font-semibold text-[#EFEAE0] truncate leading-tight">
+            <span className="text-[13px] font-semibold text-[#F0ECE4] truncate leading-tight">
               {name}
             </span>
             {typeof elo === 'number' && (
-              <span className="text-[11px] font-mono-tabular text-[#A39A8E] shrink-0">
-                {elo}
-              </span>
-            )}
-            {subtitle && (
-              <span className="hidden sm:inline text-[11px] text-[#756D63] truncate">
-                · {subtitle}
+              <span className="text-[11px] font-mono-tabular text-[#8E877D] shrink-0">
+                ({elo})
               </span>
             )}
             {thinking && (
-              <span className="text-[10px] font-mono-tabular text-[#C89B54] shrink-0">
+              <span className="text-[10px] font-mono-tabular text-[#769656] shrink-0">
                 thinking…
               </span>
             )}
           </div>
 
-          {/* Captured pieces + material advantage */}
-          <div className="flex items-center gap-0.5 h-3.5 mt-0.5 overflow-hidden">
-            {capturedPieces.slice(0, 14).map((pt, idx) => (
-              <span key={`${pt}-${idx}`} className="w-3.5 h-3.5 -mr-1 inline-block shrink-0 opacity-90">
-                <StauntonPiece color={capturedPieceColor} type={pt} />
-              </span>
-            ))}
-            {materialAdvantage > 0 && (
-              <span className="ml-2 text-[10px] font-mono-tabular font-semibold text-[#C89B54] leading-none">
-                +{materialAdvantage}
-              </span>
-            )}
-          </div>
+          {/* Captured pieces OR subtle subtitle */}
+          {capturedPieces.length > 0 || materialAdvantage > 0 ? (
+            <div className="flex items-center gap-0.5 h-3.5 mt-0.5 overflow-hidden">
+              {capturedPieces.slice(0, 14).map((pt, idx) => (
+                <span key={`${pt}-${idx}`} className="w-3.5 h-3.5 -mr-1 inline-block shrink-0 opacity-90">
+                  <StauntonPiece color={capturedPieceColor} type={pt} />
+                </span>
+              ))}
+              {materialAdvantage > 0 && (
+                <span className="ml-2 text-[10px] font-mono-tabular font-semibold text-[#D4A048] leading-none">
+                  +{materialAdvantage}
+                </span>
+              )}
+            </div>
+          ) : subtitle ? (
+            <div className="text-[11px] text-[#7D766D] truncate leading-tight mt-0.5">
+              {subtitle}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -95,15 +107,16 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
         {rightSlot}
         {clockText && (
           <div
-            className={`px-2.5 py-1 rounded-[4px] font-mono-tabular text-sm font-semibold border leading-none ${
+            className={`px-2.5 py-1 rounded-[5px] font-mono-tabular text-xs font-semibold border leading-none inline-flex items-center gap-1.5 ${
               clockLow
-                ? 'bg-[#B54B3C]/20 border-[#B54B3C] text-[#EFEAE0]'
+                ? 'bg-[#B54B3C]/20 border-[#B54B3C] text-[#F0ECE4]'
                 : isActiveTurn
-                ? 'bg-[#24201C] border-[#C89B54]/60 text-[#EFEAE0]'
-                : 'bg-[#121110] border-[#2B2723] text-[#A39A8E]'
+                ? 'bg-[#181714] border-[#769656]/70 text-[#F0ECE4]'
+                : 'bg-[#181714] border-[#2E2B26] text-[#A39A8E]'
             }`}
           >
-            {clockText}
+            <Clock className="w-3 h-3 opacity-70" />
+            <span>{clockText}</span>
           </div>
         )}
       </div>
